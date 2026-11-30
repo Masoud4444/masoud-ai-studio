@@ -14,6 +14,10 @@ hidden = (
     + collect_submodules("docx")
     + collect_submodules("pystray")
     + collect_submodules("PIL")
+    # cloud_executor is imported by backend.app.main even when cloud execution
+    # is disabled. Include its HTTP client explicitly in the frozen bundle.
+    + collect_submodules("httpx")
+    + collect_submodules("httpcore")
 )
 
 a = Analysis(
