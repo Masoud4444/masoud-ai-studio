@@ -1,6 +1,7 @@
 name: Backup service regression tests
 
 on:
+  workflow_dispatch:
   push:
     branches: ["implementation/**"]
     paths:

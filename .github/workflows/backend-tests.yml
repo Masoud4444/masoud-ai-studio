@@ -1,20 +1,19 @@
 name: Backend tests
 on:
+  workflow_dispatch:
   push:
     branches: ["main", "implementation/**"]
     paths:
-      - "backend/migrations/**"
-      - "backend/app/storyboard*.py"
-      - "backend/tests/test_storyboard*.py"
+      - "backend/**"
       - "requirements.txt"
+      - "requirements-runtime.txt"
       - "alembic.ini"
       - "pyproject.toml"
   pull_request:
     paths:
-      - "backend/migrations/**"
-      - "backend/app/storyboard*.py"
-      - "backend/tests/test_storyboard*.py"
+      - "backend/**"
       - "requirements.txt"
+      - "requirements-runtime.txt"
       - "alembic.ini"
       - "pyproject.toml"
 concurrency:

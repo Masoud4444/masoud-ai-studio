@@ -1,6 +1,7 @@
 name: Desktop security regression tests
 
 on:
+  workflow_dispatch:
   push:
     branches: ["implementation/**"]
     paths:

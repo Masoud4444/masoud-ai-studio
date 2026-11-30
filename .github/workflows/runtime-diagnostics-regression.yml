@@ -1,5 +1,6 @@
 name: Runtime diagnostics regression
 on:
+  workflow_dispatch:
   push:
     branches: ["implementation/**"]
     paths:
