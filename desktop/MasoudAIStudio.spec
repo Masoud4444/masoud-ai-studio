@@ -15,7 +15,7 @@ hidden = (
     + collect_submodules("pystray")
     + collect_submodules("PIL")
     # cloud_executor is imported by backend.app.main even when cloud execution
-    # is disabled. Include its HTTP client explicitly in the frozen bundle.
+    # is disabled. Include its HTTP client and transport dependencies explicitly.
     + collect_submodules("httpx")
     + collect_submodules("httpcore")
 )
@@ -33,7 +33,7 @@ a = Analysis(
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    excludes=["pytest", "httpx", "IPython", "notebook", "alembic.testing"],
+    excludes=["pytest", "IPython", "notebook", "alembic.testing"],
     noarchive=False,
     optimize=1,
 )
