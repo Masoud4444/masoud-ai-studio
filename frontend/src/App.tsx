@@ -52,8 +52,12 @@ function App() {
       const response = await fetch("/api/v1/projects?limit=50");
       if (!response.ok) throw new Error(response.status === 404 ? "API route not found" : `API error (${response.status})`);
       const data = await response.json() as ProjectPage;
-      setProjects(data.items ?? []);
+      const activeProjects = data.items ?? [];
+      setProjects(activeProjects);
       setTotal(data.total ?? 0);
+      setSelectedProjectId(current => current && activeProjects.some(project => project.id === current)
+        ? current
+        : activeProjects[0]?.id ?? "");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not connect to the local API");
     } finally {
