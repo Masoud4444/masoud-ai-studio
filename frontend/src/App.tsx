@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { AgentsPanel, AssetsPanel, ComingSoonPanel, ExecutionPanel, SettingsPanel, ProductionPanel, ResearchPanel, StoryPanel } from "./WorkspacePanels";
 import { CharacterWorldPanel } from "./CharacterWorldPanel";
 import { TimelinePanel } from "./TimelinePanel";
+import { ProjectDetailsPanel, ProjectsPanel } from "./ProjectsPanel";
 import {
   Activity, ArrowUpRight, AudioLines, BookOpen, Check, ChevronDown, Clock,
   CircleHelp, Clapperboard, Command, Cpu, FolderKanban, Gauge, Image, Layers3,
@@ -36,6 +37,7 @@ function App() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [active, setActive] = useState("Overview");
+  const [selectedProjectId, setSelectedProjectId] = useState("");
   const [query, setQuery] = useState("");
   const [showCreate, setShowCreate] = useState(false);
   const [name, setName] = useState("");
@@ -133,7 +135,7 @@ function App() {
           {notice && <div className="notice"><Check size={15} />{notice}<button onClick={() => setNotice("")} aria-label="Dismiss"><X size={14} /></button></div>}
           {error && <div className="connection-banner"><Activity size={18} /><div><b>Backend connection unavailable</b><span>{error}. Start the FastAPI service on port 8000, then refresh.</span></div><button onClick={() => void loadProjects()}>Retry</button></div>}
 
-          {(active === "Overview" || active === "Projects") && <>
+          {active === "Overview" && <>
           <section className="metric-grid">
             <article className="metric-card"><div className="metric-top"><span>ACTIVE PROJECTS</span><FolderKanban size={17} /></div><strong>{loading ? "—" : total}</strong><small>Across your workspace</small></article>
             <article className="metric-card"><div className="metric-top"><span>PRODUCTION RUNS</span><Clapperboard size={17} /></div><strong>—</strong><small>Orchestrator overview coming next</small></article>
@@ -146,13 +148,15 @@ function App() {
             {loading ? <div className="empty-state"><div className="loader" /><b>Loading your workspace</b><span>Connecting to your local project library…</span></div> :
               filtered.length ? <div className="project-grid">{filtered.map(project => <article className="project-card" key={project.id}>
                 <div className="project-art"><div className="art-orbit orbit-one" /><div className="art-orbit orbit-two" /><div className="art-core"><Clapperboard size={25} /></div><span className="project-type">{project.project_type}</span></div>
-                <div className="project-info"><div className="project-title"><h3>{project.name}</h3><span className="project-status">{project.status}</span></div><p>{project.description || "No description yet. Open the project to add a creative brief."}</p><div className="project-footer"><span>v{project.version} · {new Date(project.created_at).toLocaleDateString()}</span><button aria-label={`Open ${project.name}`}><ArrowUpRight size={16} /></button></div></div>
+                <div className="project-info"><div className="project-title"><h3>{project.name}</h3><span className="project-status">{project.status}</span></div><p>{project.description || "No description yet. Open the project to add a creative brief."}</p><div className="project-footer"><span>v{project.version} · {new Date(project.created_at).toLocaleDateString()}</span><button aria-label={`Open ${project.name}`} onClick={() => { setSelectedProjectId(project.id); setActive("Project details"); }}><ArrowUpRight size={16} /></button></div></div>
               </article>)}</div> : <div className="empty-state"><div className="empty-icon"><FolderKanban size={23} /></div><b>{query ? "No matching projects" : "Your studio starts here"}</b><span>{query ? "Try another search term." : "Create your first project and bring your next idea into the studio."}</span>{!query && <button className="secondary-button" onClick={() => setShowCreate(true)}><Plus size={15} /> Create first project</button>}</div>}
           </section>
 
           <section className="pipeline-strip"><div className="pipeline-intro"><span className="eyebrow">CREATIVE PIPELINE</span><h2>From first thought to final cut.</h2><p>A connected workflow with human review at every important checkpoint.</p></div><div className="pipeline-steps">{[{n:"01",t:"Research",s:"Evidence & insight",i:BookOpen},{n:"02",t:"Story",s:"Script & structure",i:Sparkles},{n:"03",t:"Visuals",s:"Characters & shots",i:Image},{n:"04",t:"Production",s:"Image, video & audio",i:Video},{n:"05",t:"Review",s:"Quality & approval",i:ShieldCheck}].map(step => { const Icon = step.i; return <div className="pipeline-step" key={step.n}><span>{step.n}</span><Icon size={18}/><b>{step.t}</b><small>{step.s}</small></div>; })}</div></section>
 
           </>}
+          {active === "Projects" && <ProjectsPanel onOpen={id => { setSelectedProjectId(id); setActive("Project details"); }}/>} 
+          {active === "Project details" && selectedProjectId && <ProjectDetailsPanel projectId={selectedProjectId} onBack={() => setActive("Projects")} onArchived={() => { setActive("Projects"); void loadProjects(); }}/>} 
           {active === "Production room" && <ProductionPanel projects={projects}/>}
           {active === "AI agents" && <AgentsPanel/>}
           {active === "Assets" && <AssetsPanel projects={projects}/>}
