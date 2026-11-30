@@ -4,9 +4,10 @@ Last updated: 2026-12-01
 
 ## Current release snapshot — 2026-12-01
 
-- Active development branch: `implementation/bootstrap-001`, current HEAD `6748f087823f9b0a85bd0ccb2c730f055b414e2a`. The `main` branch remains untouched at `f8f8a6e56f9fdfbc029c9350d45baf7bf0751ac3`.
+- Active development branch: `implementation/bootstrap-001`. The Windows application code baseline is commit `fa592fa234988c2f005ae6757e646cca3abc3355`; later commits in this sequence only update documentation and CI configuration. The `main` branch remains untouched at `f8f8a6e56f9fdfbc029c9350d45baf7bf0751ac3`.
 - Windows x64 preview installer: [successful GitHub Actions run 98](https://github.com/Masoud4444/masoud-ai-studio/actions/runs/46528180115), built from code commit `fa592fa234988c2f005ae6757e646cca3abc3355`. The packaged frontend, backend, migrations, isolated DOCX parser, restore utility and data-migration utility all passed their runner build/smoke steps.
 - Artifact: `Masoud-AI-Studio-Windows-x64`, 72,460,441 bytes; SHA-256 `9b5ad7f78520fe755833ef211e128cc5e6f93fb93c51e2c438202699d67c0620`; retained until 2026-12-30. The installer is unsigned and opens the UI in the system browser rather than a native Tauri window.
+- Targeted CI reruns on the updated branch passed: [Backup service regression](https://github.com/Masoud4444/masoud-ai-studio/actions/runs/46532914950), [Runtime diagnostics regression](https://github.com/Masoud4444/masoud-ai-studio/actions/runs/46532914993) and [Desktop security regression](https://github.com/Masoud4444/masoud-ai-studio/actions/runs/46532914908). These validate the corresponding focused suites; they are not a substitute for a fresh full-suite run.
 - The latest package run proves a successful hosted Windows build and packaged startup/migration smoke test. It does **not** prove installation or backup-restore acceptance on the user's own Windows PC.
 - The packaged build protects the credential key with Windows DPAPI. Authentication/authorization is still absent; keep the service on loopback and do not expose it to a LAN or the internet.
 - The Persian first-run guide is [docs/QUICK_START_FA.md](QUICK_START_FA.md); detailed installation, backup/restore and data relocation instructions are in [docs/INSTALLATION.md](INSTALLATION.md).
