@@ -1,6 +1,7 @@
 name: Frontend build
 
 on:
+  workflow_dispatch:
   push:
     branches: ["implementation/**"]
     paths:
@@ -17,6 +18,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: frontend

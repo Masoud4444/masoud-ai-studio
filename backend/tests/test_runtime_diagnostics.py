@@ -13,3 +13,5 @@ def test_runtime_diagnostics_reports_backend_database_and_worker_state():
     assert body["worker"]["status"] in {"running", "stopped", "disabled"}
     assert isinstance(body["worker"]["registered_handlers"], list)
     assert "not a creative production handler" in body["execution_note"]
+    assert "storyboard prompt/image/video" in body["execution_note"]
+    assert "cloud dispatch requires explicit endpoint" in body["execution_note"]

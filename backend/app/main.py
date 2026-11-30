@@ -42,8 +42,8 @@ async def lifespan(app: FastAPI):
     app.state.worker_task = None
     if app.state.worker_enabled:
         registry = TaskHandlerRegistry()
-        # The only built-in handler is a safe smoke-test task. Production
-        # workflow handlers are registered by their owning modules later.
+        # Register only the local handlers explicitly supported by this build.
+        # Cloud dispatch remains opt-in and requires explicit configuration.
         registry.register("system.healthcheck", lambda _payload: {"ok": True})
         registry.register("story.generate_outline", build_story_outline_handler(SessionLocal))
         registry.register("story.generate_scenes", build_story_scene_generation_handler(SessionLocal))
@@ -133,7 +133,7 @@ def runtime_diagnostics():
             "worker_id": getattr(app.state, "worker_id", "local-worker-1"),
             "registered_handlers": list(getattr(app.state, "worker_handlers", [])),
         },
-        "execution_note": "Only registered task handlers can be claimed; the healthcheck is not a creative production handler. Story outline generation uses the configured AI Gateway and returns a review-only proposal.",
+        "execution_note": "Only registered task handlers can be claimed. system.healthcheck is a diagnostic-only task, not a creative production handler. Local story outline/scene generation and storyboard prompt/image/video/approved-take animatic handlers are registered when the worker is enabled. Story outline generation uses the configured AI Gateway and returns a review-only proposal; cloud dispatch requires explicit endpoint and credential configuration.",
     }
 
 
