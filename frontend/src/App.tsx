@@ -84,6 +84,10 @@ function App() {
       const data = await response.json();
       if (!response.ok) throw new Error(data?.detail?.message ?? data?.detail ?? "Project could not be created");
       setName(""); setDescription(""); setShowCreate(false);
+      if (typeof data?.id === "string") {
+        setSelectedProjectId(data.id);
+        setActive("Project details");
+      }
       setNotice("Project created successfully.");
       await loadProjects();
     } catch (err) {
