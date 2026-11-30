@@ -76,7 +76,8 @@ export function TimelinePanel({ projects, selectedProjectId, onProjectChange }: 
     }
   }
 
-  useEffect(() => { if (selectedProjectId !== undefined && selectedProjectId !== projectId) setProjectId(selectedProjectId); else if (!projectId && projects.length) setProjectId(projects[0].id); }, [selectedProjectId, projects, projectId]);\n  useEffect(() => { void loadStories().catch(err => setError(err.message)); }, [projectId]);
+  useEffect(() => { if (selectedProjectId !== undefined && selectedProjectId !== projectId) setProjectId(selectedProjectId); else if (!projectId && projects.length) setProjectId(projects[0].id); }, [selectedProjectId, projects, projectId]);
+  useEffect(() => { void loadStories().catch(err => setError(err.message)); }, [projectId]);
   useEffect(() => { void loadTimeline(); }, [storyId]);
 
   async function submit(event: FormEvent, path: string, payload: unknown, success: string) {

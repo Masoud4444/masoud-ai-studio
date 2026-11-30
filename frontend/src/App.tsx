@@ -158,13 +158,13 @@ function App() {
           </>}
           {active === "Projects" && <ProjectsPanel onChanged={() => void loadProjects()} onOpen={id => { setSelectedProjectId(id); setActive("Project details"); }}/>} 
           {active === "Project details" && selectedProjectId && <ProjectDetailsPanel projectId={selectedProjectId} onBack={() => setActive("Projects")} onArchived={() => { setActive("Projects"); void loadProjects(); }}/>} 
-          {active === "Production room" && <ProductionPanel projects={projects}/>}
+          {active === "Production room" && <ProductionPanel projects={projects} selectedProjectId={selectedProjectId} onProjectChange={setSelectedProjectId}/>}
           {active === "AI agents" && <AgentsPanel/>}
-          {active === "Assets" && <AssetsPanel projects={projects}/>}
-          {active === "Research vault" && <ResearchPanel projects={projects}/>}
-          {active === "Story engine" && <StoryPanel projects={projects}/>}
-          {active === "Characters & worlds" && <CharacterWorldPanel projects={projects}/>}
-          {active === "Timeline" && <TimelinePanel projects={projects}/>}
+          {active === "Assets" && <AssetsPanel projects={projects} selectedProjectId={selectedProjectId} onProjectChange={setSelectedProjectId}/>}
+          {active === "Research vault" && <ResearchPanel projects={projects} selectedProjectId={selectedProjectId} onProjectChange={setSelectedProjectId}/>}
+          {active === "Story engine" && <StoryPanel projects={projects} selectedProjectId={selectedProjectId} onProjectChange={setSelectedProjectId}/>}
+          {active === "Characters & worlds" && <CharacterWorldPanel projects={projects} selectedProjectId={selectedProjectId} onProjectChange={setSelectedProjectId}/>}
+          {active === "Timeline" && <TimelinePanel projects={projects} selectedProjectId={selectedProjectId} onProjectChange={setSelectedProjectId}/>}
           {active === "Video & audio" && <ComingSoonPanel title="Video & audio" description="Media generation, audio, subtitles, editing and compositing will be integrated incrementally through the production pipeline."/>}
           {active === "Compliance" && <ComingSoonPanel title="Compliance" description="Originality, rights, platform policy and publishing-readiness checks will be added as a dedicated review layer."/>}
           {active === "Execution center" && <ExecutionPanel/>}
