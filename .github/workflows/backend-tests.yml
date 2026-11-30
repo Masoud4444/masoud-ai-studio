@@ -9,6 +9,7 @@ on:
       - "requirements-runtime.txt"
       - "alembic.ini"
       - "pyproject.toml"
+      - ".github/workflows/backend-tests.yml"
   pull_request:
     paths:
       - "backend/**"
@@ -16,6 +17,7 @@ on:
       - "requirements-runtime.txt"
       - "alembic.ini"
       - "pyproject.toml"
+      - ".github/workflows/backend-tests.yml"
 concurrency:
   group: backend-${{ github.ref }}
   cancel-in-progress: false
