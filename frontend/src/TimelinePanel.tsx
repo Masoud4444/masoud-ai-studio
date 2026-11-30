@@ -23,8 +23,8 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
   return data as T;
 }
 
-export function TimelinePanel({ projects }: { projects: Project[] }) {
-  const [projectId, setProjectId] = useState(projects[0]?.id ?? "");
+export function TimelinePanel({ projects, selectedProjectId, onProjectChange }: { projects: Project[]; selectedProjectId?: string; onProjectChange?: (id: string) => void }) {
+  const [projectId, setProjectId] = useState(selectedProjectId ?? projects[0]?.id ?? "");
   const [stories, setStories] = useState<Story[]>([]);
   const [storyId, setStoryId] = useState("");
   const [story, setStory] = useState<Story | null>(null);
@@ -76,7 +76,7 @@ export function TimelinePanel({ projects }: { projects: Project[] }) {
     }
   }
 
-  useEffect(() => { void loadStories().catch(err => setError(err.message)); }, [projectId]);
+  useEffect(() => { if (selectedProjectId !== undefined && selectedProjectId !== projectId) setProjectId(selectedProjectId); else if (!projectId && projects.length) setProjectId(projects[0].id); }, [selectedProjectId, projects, projectId]);\n  useEffect(() => { void loadStories().catch(err => setError(err.message)); }, [projectId]);
   useEffect(() => { void loadTimeline(); }, [storyId]);
 
   async function submit(event: FormEvent, path: string, payload: unknown, success: string) {
@@ -114,7 +114,7 @@ export function TimelinePanel({ projects }: { projects: Project[] }) {
     <div className="panel-header"><div><span className="eyebrow">IN-WORLD CHRONOLOGY</span><h2>Timeline & Event Continuity</h2><p>Define what happened before what, independently from screenplay scene order. Unrelated events remain unordered until you connect them.</p></div><button className="secondary-button" onClick={() => void loadTimeline()}><RefreshCw size={14}/> Refresh</button></div>
     {projects.length === 0 ? <div className="empty-state">Create a project before defining its timeline.</div> : <>
       <div className="asset-toolbar">
-        <label className="field-label">Project<select value={projectId} onChange={e => setProjectId(e.target.value)}>{projects.map(project => <option key={project.id} value={project.id}>{project.name}</option>)}</select></label>
+        <label className="field-label">Project<select value={projectId} onChange={e => { setProjectId(e.target.value); onProjectChange?.(e.target.value); }}>{projects.map(project => <option key={project.id} value={project.id}>{project.name}</option>)}</select></label>
         <label className="field-label">Story<select value={storyId} onChange={e => setStoryId(e.target.value)}><option value="">Select a story</option>{stories.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>
       </div>
       {error && <div className="connection-banner">{error}</div>}

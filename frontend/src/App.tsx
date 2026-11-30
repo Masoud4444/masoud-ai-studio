@@ -62,6 +62,7 @@ function App() {
   }
 
   useEffect(() => { void loadProjects(); }, []);
+  useEffect(() => { if (!selectedProjectId && projects.length) setSelectedProjectId(projects[0].id); }, [projects, selectedProjectId]);
 
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
