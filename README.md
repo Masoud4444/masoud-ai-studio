@@ -51,7 +51,7 @@ A public-code, private-by-design, local-first AI creative production studio for 
 - scripts/setup-windows.bat installs dependencies, builds the frontend and applies database migrations.
 - scripts/start-studio-windows.bat starts the local FastAPI service, serves the compiled React app from the same process and opens the studio in the default browser.
 - The normal local workflow uses http://127.0.0.1:8000; development mode remains available through http://127.0.0.1:5173.
-- This is a one-click local browser launch workflow, not yet a signed native Windows desktop installer. Tauri packaging, code signing and native update delivery remain outstanding.
+- The current Windows x64 preview is a self-contained installer, but its UI opens in the system browser rather than a native Tauri window. The installer is unsigned; Tauri-native windowing, code signing and native update delivery remain outstanding.
 
 ## Windows quick start
 
@@ -72,7 +72,7 @@ Existing automated checks were run in prior Linux CI runs for earlier increments
 
 A self-contained Windows x64 installer is now built by GitHub Actions. The packaged launcher embeds the Python backend and compiled frontend, applies database migrations on startup, stores the database and assets under `%LOCALAPPDATA%\\Masoud AI Studio`, protects the credential-encryption key with Windows DPAPI, and provides a system-tray Exit command. The installer is currently unsigned and is a first packaging milestone, not a signed commercial release.
 
-After the `Windows installer` workflow completes, download the `Masoud-AI-Studio-Windows-x64` artifact from [GitHub Actions](https://github.com/Masoud4444/masoud-ai-studio/actions/workflows/windows-installer.yml). See [Windows installation](docs/INSTALLATION.md).
+After the `Windows installer` workflow completes, download the `Masoud-AI-Studio-Windows-x64` artifact from [GitHub Actions](https://github.com/Masoud4444/masoud-ai-studio/actions/workflows/windows-installer.yml). See [Windows installation and data management](docs/INSTALLATION.md) and the [Persian quick start](docs/QUICK_START_FA.md). The currently verified preview artifact is available from [successful run 98](https://github.com/Masoud4444/masoud-ai-studio/actions/runs/46528180115).
 
 ## Development
 
@@ -97,7 +97,7 @@ Build frontend with npm run build.
 - No provider API keys are configured by default. No billable provider calls are made by the default setup.
 - Worker is disabled by default. When explicitly enabled, only registered local creative handlers (Story outline/scenes, Storyboard prompt/image/video and approved-take Animatic) are claimable.
 - Agent profiles start as drafts. Text-only Agent Runtime requires explicit provider/model/pricing configuration and activation; no tools are executed. Tool Broker, execution sandbox and hard runtime isolation are not complete.
-- Windows credential protection via DPAPI/OS keychain, hard worker process isolation, multi-worker coordination, backup/restore verification and independent security review remain required.
+- Windows DPAPI protection for the packaged credential key and backup/restore utilities are implemented. Hard worker process isolation, multi-worker coordination, target-PC backup/restore acceptance and independent security review remain outstanding.
 
 ## Open-source reference catalog
 

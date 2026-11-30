@@ -40,8 +40,8 @@ Build the frontend with npm run build from frontend/.
 
 - API and frontend are bound to loopback by default. Do not expose the backend to a public network or untrusted LAN: authentication and multi-user authorization are not implemented.
 - Creating an Agent from the UI creates a draft only. Agent generation requires explicit provider/model/pricing configuration and activation.
-- Production run creation queues tasks; creative workflow handlers are not yet registered with the Worker Supervisor.
+- Production run creation queues tasks. The Worker Supervisor is disabled by default; when explicitly enabled it registers the local story and storyboard handlers. Cloud dispatch is added only when explicitly configured.
 - Human approval gates remain enforced by the backend.
 - No paid provider credentials are included and the default installation makes no paid provider calls.
 - Local PDF/DOCX extraction is bounded and runs in a subprocess, but that subprocess is not yet a complete OS-level sandbox.
-- The one-click launcher is a local browser-based install workflow, not yet a signed native Windows desktop installer. Tauri packaging, code signing, Windows credential protection and a native updater remain future installation milestones.
+- The current self-contained Windows x64 installer is unsigned and opens the UI in the system browser; a native Tauri window, code signing and a native updater remain future milestones. Windows DPAPI credential-key protection is already included in the packaged build. Backup/restore and offline data relocation utilities are included; verify them on the target PC before relying on them for important data.

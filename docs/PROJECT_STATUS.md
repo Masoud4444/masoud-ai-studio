@@ -1,6 +1,18 @@
 # Project Status
 
-Last updated: 2026-11-19
+Last updated: 2026-12-01
+
+## Current release snapshot — 2026-12-01
+
+- Active development branch: `implementation/bootstrap-001`, current HEAD `6748f087823f9b0a85bd0ccb2c730f055b414e2a`. The `main` branch remains untouched at `f8f8a6e56f9fdfbc029c9350d45baf7bf0751ac3`.
+- Windows x64 preview installer: [successful GitHub Actions run 98](https://github.com/Masoud4444/masoud-ai-studio/actions/runs/46528180115), built from code commit `fa592fa234988c2f005ae6757e646cca3abc3355`. The packaged frontend, backend, migrations, isolated DOCX parser, restore utility and data-migration utility all passed their runner build/smoke steps.
+- Artifact: `Masoud-AI-Studio-Windows-x64`, 72,460,441 bytes; SHA-256 `9b5ad7f78520fe755833ef211e128cc5e6f93fb93c51e2c438202699d67c0620`; retained until 2026-12-30. The installer is unsigned and opens the UI in the system browser rather than a native Tauri window.
+- The latest package run proves a successful hosted Windows build and packaged startup/migration smoke test. It does **not** prove installation or backup-restore acceptance on the user's own Windows PC.
+- The packaged build protects the credential key with Windows DPAPI. Authentication/authorization is still absent; keep the service on loopback and do not expose it to a LAN or the internet.
+- The Persian first-run guide is [docs/QUICK_START_FA.md](QUICK_START_FA.md); detailed installation, backup/restore and data relocation instructions are in [docs/INSTALLATION.md](INSTALLATION.md).
+
+This snapshot supersedes older dated notes below where they describe the installer, DPAPI, worker handlers, backup/restore or migrations as not yet implemented. Historical run records remain historical evidence and must not be treated as current-head test results.
+
 
 ## Repository and architecture
 
@@ -20,7 +32,7 @@ Last updated: 2026-11-19
 - Content-addressed asset storage using SHA-256, streamed uploads, size limits, temporary staging, atomic placement, MIME sniffing, filename sanitization, project listing and detach.
 - AI Gateway provider registry, priority selection, OpenAI-compatible non-streaming completion, encrypted credentials and idempotent response storage (AES-256-GCM), SSRF-aware URL checks, DNS pinning, TLS verification, disabled redirects/proxies, sanitized errors, usage ledger and manually configured pricing history.
 - Central Task Manager: idempotent task creation, dependency gates, priority, bounded attempts, leases, retries, cancellation, expired lease recovery and append-only events.
-- Worker Supervisor: handler allowlist, lease heartbeat, bounded JSON results, sanitized handler errors and graceful shutdown. Disabled by default; only `system.healthcheck` is registered out of the box.
+- Worker Supervisor: handler allowlist, lease heartbeat, bounded JSON results, sanitized handler errors and graceful shutdown. Disabled by default; when explicitly enabled, the app registers the local story and storyboard handlers. The cloud dispatcher is registered only when its endpoint and credentials are configured.
 - Production Orchestrator: code-defined `creative.preproduction` v1 workflow, persisted runs/steps, idempotent creation, approval gates, pause/resume/cancel.
 - Agent Manager: draft/enabled/disabled lifecycle, versioned config, provider/model checks, permissions/tool grants, approval requirements for write/execute grants, audit events and internal budget reservation ledger. A first text-only Agent Runtime is implemented at `POST /api/v1/agents/{agent_id}/run`, with explicit `ai.generate` permission, required model pricing, conservative pre-call budget reservation and Gateway idempotency.
 - Story Engine v0.1: project-linked story dossiers (format, genre, audience, premise, logline, synopsis, creative intent and lifecycle status), ordered scene outline records (slugline, summary, dramatic purpose, setting, beats and script body), optimistic version checks and immutable full-story snapshots after every mutation. Revision history is read-only.\n- Timeline & Event Continuity: story-scoped in-world events, explicit before/after constraints, cycle prevention and deterministic topological-layer analysis. Screenplay scene order is not treated as in-world chronology.\n- Story Prop Registry: canonical story-scoped props with ownership checks, lifecycle status, holder links and optimistic versioning; continuity facts resolve registered prop IDs.\n- Research Vault v0.2: source records, reusable project-source links, asset references, metadata-only URL records, bounded local PDF/DOCX extraction in a timed subprocess, exact evidence excerpts with page/paragraph locators, SHA-256 evidence deduplication, project claims, supporting/contradicting/contextualizing relationships, review gates, append-only provenance events and project-scoped full-text search across source metadata, evidence and claims. No migration required for search.
@@ -60,30 +72,30 @@ Last updated: 2026-11-19
 - No authentication/authorization exists. Bind the API to localhost or a trusted private environment; do not expose it publicly.
 - Never commit provider keys, encryption keys, local database files, generated assets or private project data.
 - No provider API keys are configured by default. The system does not make paid calls automatically.
-- Worker is disabled by default; creative workflow handlers are not registered.
+- Worker is disabled by default. When explicitly enabled, local story outline/scene and storyboard prompt/image/video/approved-take animatic handlers are registered; cloud dispatch additionally requires explicit endpoint/token configuration.
 - Research Vault URLs are metadata only; no remote URL fetching, crawling or browser automation is performed. Uploaded document parsing/OCR/transcription and AI-assisted extraction are not implemented.
 - Agent Runtime currently performs text-only model generation; it does not execute tool grants or access files. Tool Broker, tool execution, process sandbox, hard timeouts and operator recovery for abandoned reservations are not implemented. Runtime budget reservation and settlement are integrated for text-generation calls, but provider invoice reconciliation is not implemented.
 - SQLite is single-worker only until multi-process locking is verified.
 - Synchronous handlers cannot be forcibly interrupted; hard process-level timeout/isolation is not implemented.
-- Windows DPAPI/OS keychain, streaming, automatic retries/fallback, circuit breakers, provider concurrency controls, invoice reconciliation and independent security review remain outstanding.
+- Windows DPAPI protection for the packaged credential key is implemented. Streaming, automatic retries/fallback, circuit breakers, provider concurrency controls, invoice reconciliation, hard worker isolation and independent security review remain outstanding.
 
 ## Not implemented yet
 
 - Native Tauri desktop window, Android companion and hardened Web/PWA. A self-contained Windows x64 installer now exists, but it opens the local studio in the default browser rather than a native app window.
 - Multimodal Research Vault intake, safe document parsing, OCR/transcription, source credibility scoring, semantic search and AI-assisted evidence extraction. The manual source/evidence/claim foundation is implemented.
 - Story Engine expansion: full script editor, dialogue, beat/act structures, scene reorder and richer scene editing, character/world links, Character Bible, World Bible, continuity and universe/series/season/episode management. The dossier, ordered scene outline and immutable revision foundation are implemented.
-- Visual Style Engine, character model sheets, cinematography, shot planning, storyboard/animatic completion.
-- Image/video/audio generation, subtitles, non-destructive editing, VFX/compositing.
+- Visual Style Engine, character model sheets and full cinematography controls remain outstanding. The current storyboard workspace, reviewed image takes and silent approved-take Animatic v0.1 are implemented.
+- Local ComfyUI-based storyboard image/video adapters are implemented as optional worker integrations; broader image/video/audio generation, subtitles, non-destructive editing and VFX/compositing remain outstanding.
 - Human Value, Creative Identity, Originality, YouTube compliance and Creator Growth intelligence modules.
-- Full review artifacts/comments, authenticated approvals, export/publishing, analytics, backups and restore verification.
-- Full authentication, authorization, audit policy, rate limiting, process isolation and Windows credential protection.
+- Full review artifacts/comments, authenticated approvals, export/publishing and analytics. Backup creation/listing/verification, offline restore utilities and data-directory migration are implemented; hands-on restore acceptance on the target PC remains pending.
+- Full authentication/authorization, broader audit policy, rate limiting and hard worker process isolation remain outstanding. Windows DPAPI credential-key protection is implemented in the packaged build.
 
 ## Next implementation sequence
 
-1. Install the current Windows x64 preview on the target PC; verify first launch, DPAPI key persistence, migrations through 0017, backend health, tray exit/reopen and browser workflows. Record and fix any local runtime issues.
+1. Install the current Windows x64 preview on the target PC; verify first launch, DPAPI key persistence, migrations through 0020, backend health, tray exit/reopen and browser workflows. Record and fix any local runtime issues.
 2. Expand Research Vault extraction with OCR/transcription behind explicit local processing controls, stronger OS-level parser sandboxing and richer provenance. Do not add background URL fetching until an SSRF-safe fetch subsystem exists.
 3. Add end-to-end integration tests for project, asset, Research Vault, Story/Character/World, Timeline, production and Agent screens.
-4. Harden local deployment: configuration validation, safe telemetry, Windows DPAPI credential storage, backup/restore and startup/shutdown behavior.
+4. Complete local-deployment acceptance: verify backup/restore and data relocation on the target PC, then continue configuration validation, safe telemetry and startup/shutdown hardening.
 5. Implement hard worker execution isolation and multi-worker-safe claims before registering creative handlers; then extend Agent Runtime/Tool Broker with explicit permission checks, approval enforcement, budget reconciliation and sandboxing.
 6. Expand Story Engine into script/beat/dialogue editing and series hierarchy; then implement Character/World continuity, Visual/Cinematography, production media tools, QA/compliance, export and companion clients.
 
