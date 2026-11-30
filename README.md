@@ -150,3 +150,8 @@ The renderer rejects missing, unapproved, stale, cross-project or non-image take
 The Storyboard also supports image-to-video generation through the versioned ComfyUI Wan 2.1 adapter. It uses the shot's current approved image take as the starting frame and the shot's reviewed prompt as motion guidance. The generated MP4/WebM is stored as a new unapproved Storyboard Take; it never replaces or auto-approves the source image.
 
 The bundled workflow pack expects compatible ComfyUI Wan 2.1 files: the I2V UNET, Wan text encoder, Wan VAE and CLIP Vision model. The default filenames are in the pack; optional overrides are MASOUD_STUDIO_COMFYUI_VIDEO_UNET, MASOUD_STUDIO_COMFYUI_VIDEO_CLIP, MASOUD_STUDIO_COMFYUI_VIDEO_VAE and MASOUD_STUDIO_COMFYUI_VIDEO_CLIP_VISION. This workflow can be computationally demanding and requires a compatible ComfyUI build and available GPU memory. The first increment is bounded to 832×480, 33/49/73 frames and 16/24 fps.
+
+
+## Persian Windows preview quick start
+
+For downloading and installing the current Windows x64 preview and trying the implemented local workflows, see [راهنمای شروع سریع ویندوز](docs/QUICK_START_FA.md).
