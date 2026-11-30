@@ -155,7 +155,7 @@ function App() {
           <section className="pipeline-strip"><div className="pipeline-intro"><span className="eyebrow">CREATIVE PIPELINE</span><h2>From first thought to final cut.</h2><p>A connected workflow with human review at every important checkpoint.</p></div><div className="pipeline-steps">{[{n:"01",t:"Research",s:"Evidence & insight",i:BookOpen},{n:"02",t:"Story",s:"Script & structure",i:Sparkles},{n:"03",t:"Visuals",s:"Characters & shots",i:Image},{n:"04",t:"Production",s:"Image, video & audio",i:Video},{n:"05",t:"Review",s:"Quality & approval",i:ShieldCheck}].map(step => { const Icon = step.i; return <div className="pipeline-step" key={step.n}><span>{step.n}</span><Icon size={18}/><b>{step.t}</b><small>{step.s}</small></div>; })}</div></section>
 
           </>}
-          {active === "Projects" && <ProjectsPanel onOpen={id => { setSelectedProjectId(id); setActive("Project details"); }}/>} 
+          {active === "Projects" && <ProjectsPanel onChanged={() => void loadProjects()} onOpen={id => { setSelectedProjectId(id); setActive("Project details"); }}/>} 
           {active === "Project details" && selectedProjectId && <ProjectDetailsPanel projectId={selectedProjectId} onBack={() => setActive("Projects")} onArchived={() => { setActive("Projects"); void loadProjects(); }}/>} 
           {active === "Production room" && <ProductionPanel projects={projects}/>}
           {active === "AI agents" && <AgentsPanel/>}

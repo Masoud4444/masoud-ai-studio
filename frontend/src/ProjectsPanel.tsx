@@ -27,7 +27,7 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
   return body as T;
 }
 
-export function ProjectsPanel({ onOpen }: { onOpen: (id: string) => void }) {
+export function ProjectsPanel({ onOpen, onChanged }: { onOpen: (id: string) => void; onChanged: () => void }) {
   const [items, setItems] = useState<Project[]>([]);
   const [includeArchived, setIncludeArchived] = useState(false);
   const [query, setQuery] = useState("");
@@ -62,6 +62,7 @@ export function ProjectsPanel({ onOpen }: { onOpen: (id: string) => void }) {
     try {
       await api<Project>(`/api/v1/projects/${project.id}/${archived ? "archive" : "restore"}`, { method: "POST" });
       setNotice(archived ? `“${project.name}” archived. Its data was kept.` : `“${project.name}” restored.`);
+      onChanged();
       await load();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Project status could not be changed");
