@@ -1,6 +1,6 @@
 # Creative Asset Lifecycle
 
-Status: **Architecture requirement recorded; implementation pending**
+Status: **Backend v0.1 implemented and tested; workspace UI and broader integration pending**
 Date: 2026-12-01
 
 ## Purpose
@@ -98,14 +98,20 @@ The initial implementation may expose focused screens in Assets, Characters & Wo
 - Project archive/restore must preserve all creative assets and their links.
 - Export/import should preserve IDs or stable mappings, version history, provenance and approval state.
 
-## Implementation sequence
+## Backend v0.1 delivered
 
-1. Add a migration and backend model for typed creative-asset links and versioned logical asset records, reusing `Asset` / `ProjectAsset`.
-2. Add strict ownership validation, optimistic updates, append-only review events and tests for stale writers, cross-story links, multiple references and safe detach.
-3. Expose project-scoped listing/filtering and character/scene/shot-specific asset endpoints.
-4. Add the Character Model Sheet workspace and connect the existing Characters & Worlds UI to it.
-5. Integrate Storyboard takes, production outputs and task artifacts into the shared library views without duplicating storage.
-6. Add end-to-end tests for backup/restore, project switching and persistence across application restart.
+- Alembic migration `0023_creative_asset_lifecycle` adds versioned semantic records and append-only review events.
+- Existing project assets can be linked to project, story, character, location, prop, scene or storyboard shot owners after strict project/story ownership checks.
+- Each owner + category family receives monotonic revisions; records retain immutable Asset SHA-256 identity, prompt snapshot, provenance, explicit supersession and human review notes.
+- Review transitions use expected-version claims. Only one current approved record per owner/category is permitted by a partial unique index; a newer approval supersedes the previous approved revision.
+- Project-scoped list, edit, review and history endpoints are available under `/api/v1/projects/{project_id}/creative-assets`.
+- The new backend slice passed the full backend suite: 230 passed, 1 warning on commit `4691f80` (run [46646844752](https://github.com/Masoud4444/masoud-ai-studio/actions/runs/46646844752)).
+
+## Remaining implementation sequence
+
+1. Add project-library filters and the Character Model Sheet workspace; map master, turnaround, expression, pose, wardrobe, color/material, animation, consistency and production guides to stable categories.
+2. Integrate Storyboard takes, production outputs and task artifacts into the shared library views without duplicating storage.
+3. Add end-to-end tests for backup/restore, project switching and persistence across application restart.
 
 ## Acceptance criteria
 

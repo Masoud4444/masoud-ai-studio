@@ -4,10 +4,10 @@ Last updated: 2026-12-01
 
 ## Current release snapshot — 2026-12-01
 
-- Active development branch: `implementation/bootstrap-001`, current code HEAD `5a5623c`. The `main` branch remains untouched at `f8f8a6e56f9fdfbc029c9350d45baf7bf0751ac3`.
+- Active development branch: `implementation/bootstrap-001`, current code HEAD `4691f80`. The `main` branch remains untouched at `f8f8a6e56f9fdfbc029c9350d45baf7bf0751ac3`.
 - Latest successful Windows x64 preview installer: [GitHub Actions run 46618636061](https://github.com/Masoud4444/masoud-ai-studio/actions/runs/46618636061), built from `5a5623c`. Package job passed. The installer remains unsigned; hosted runner success does not prove installation or backup-restore acceptance on the user's own Windows PC.
 - The installer remains unsigned and opens the UI in the system browser rather than a native Tauri window. The successful runner build does **not** prove installation or backup-restore acceptance on the user's own Windows PC.
-- Latest complete backend suite: **228 passed, 1 warning** on `5a5623c` [run 46618636103](https://github.com/Masoud4444/masoud-ai-studio/actions/runs/46618636103).
+- Latest complete backend suite: **230 passed, 1 warning** on `4691f80` [run 46646844752](https://github.com/Masoud4444/masoud-ai-studio/actions/runs/46646844752).
 - Latest successful frontend build: `4b5d387` [run 46613818982](https://github.com/Masoud4444/masoud-ai-studio/actions/runs/46613818982). Storyboard/take-review, backup, task-result, execution-routing, artifact and settings-diagnostics focused workflows passed on `f69b79a`.
 - Latest frontend build evidence remains `4b5d387` [run 46613818982](https://github.com/Masoud4444/masoud-ai-studio/actions/runs/46613818982); no frontend source changed in the later backend-only commits.
 - The packaged build protects the credential key with Windows DPAPI. Authentication/authorization is still absent; keep the service on loopback and do not expose it to a LAN or the internet.
@@ -102,7 +102,7 @@ The project asset store, immutable content hashes, Story/Character/World records
 - Native Tauri desktop window, Android companion and hardened Web/PWA. A self-contained Windows x64 installer now exists, but it opens the local studio in the default browser rather than a native app window.
 - OCR/transcription, automated source scoring and semantic/embedding search remain outstanding. Bounded PDF/DOCX extraction, manual source-quality assessment, metadata-only URL records, source/evidence/claim provenance and project-scoped full-text search are implemented.
 - Universe/series/season/episode hierarchy, cross-story canon and franchise-level continuity remain outstanding. Story dossiers, scene scripts, beat/act structures, scene ordering, Character/World Bible, continuity, timeline, props and storyboard/animatic foundations are implemented.
-- Visual Style Engine, first-class versioned character model-sheet collections, semantic asset-to-entity links and full cinematography controls remain outstanding. The current storyboard workspace, reviewed image takes and silent approved-take Animatic v0.1 are implemented.
+- Visual Style Engine, the Character Model Sheet UI and complete Assets/Characters/Storyboard library integration, and full cinematography controls remain outstanding. The backend now has versioned semantic asset records and review/approval lifecycle. The current storyboard workspace, reviewed image takes and silent approved-take Animatic v0.1 are implemented.
 - Local ComfyUI-based storyboard image/video adapters are implemented as optional worker integrations; broader image/video/audio generation, subtitles, non-destructive editing and VFX/compositing remain outstanding.
 - Human Value, Creative Identity, Originality, YouTube compliance and Creator Growth intelligence modules.
 - Full review artifacts/comments, authenticated approvals, export/publishing and analytics. Backup creation/listing/verification, offline restore utilities and data-directory migration are implemented; hands-on restore acceptance on the target PC remains pending.
@@ -112,7 +112,7 @@ The project asset store, immutable content hashes, Story/Character/World records
 
 1. Expand Research Vault with OCR/transcription behind explicit local processing controls, stronger OS-level parser sandboxing, automated source scoring and semantic search. Do not add background URL fetching until an SSRF-safe fetch subsystem exists.
 2. Add end-to-end integration tests across project context, assets, Research Vault, Story/Character/World, Timeline, production and Agent workflows.
-3. Implement a typed Creative Asset Library on top of the existing content-addressed store (character model-sheet collections, storyboard/reference assets, version/review/approval history and entity links); then add the Visual Style Engine. Follow with universe/series/season/episode hierarchy and cross-story canon/continuity.
+3. Connect the new typed Creative Asset API to the Assets, Characters & Worlds and Storyboard screens; deliver the Character Model Sheet workspace and grouped version comparisons. Then add the Visual Style Engine, followed by universe/series/season/episode hierarchy and cross-story canon/continuity.
 4. Implement hard worker execution isolation and multi-worker-safe claims before expanding creative handlers; then extend Agent Runtime/Tool Broker with explicit permission checks, approval enforcement, budget reconciliation and sandboxing.
 5. Expand production media tools, QA/compliance, export/publishing and companion clients.
 6. In parallel, perform the target-PC acceptance of the Windows installer, DPAPI persistence, backup/restore and data relocation. These physical-device checks are recorded as local acceptance tasks and do not block runner-testable product work.
