@@ -61,6 +61,12 @@ class ProjectUpdate(BaseModel):
         return value.strip() if isinstance(value, str) else value
 
 
+class ProjectStatusChange(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    expected_version: int = Field(ge=1)
+
+
 class ProjectRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: str

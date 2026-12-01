@@ -5,7 +5,7 @@ from .database import get_db, engine
 from .storage import STORAGE_ROOT
 from .backup import BackupError, create_backup, verify_backup
 from .projects import create_project, get_project, list_projects, serialize, set_archived, update_project
-from .schemas import ProjectCreate, ProjectPage, ProjectRead, ProjectUpdate
+from .schemas import ProjectCreate, ProjectPage, ProjectRead, ProjectUpdate, ProjectStatusChange
 from .storage import (detach_project_asset, ingest_upload, list_project_assets,
                      attach_task_artifact, list_task_artifacts, resolve_task_artifact_file, resolve_project_asset_file)
 from .ai_gateway import create_provider, list_providers, delete_provider, update_provider, generate_chat_completion, list_model_capabilities, update_model_capability, test_provider_connection, set_model_pricing, get_usage_summary, list_model_pricing_history
@@ -70,12 +70,16 @@ def patch_project(project_id: str, payload: ProjectUpdate, db: Session = Depends
     return serialize(update_project(db, project_id, payload))
 
 @router.post("/projects/{project_id}/archive", response_model=ProjectRead)
-def archive_project(project_id: str, db: Session = Depends(get_db)):
-    return serialize(set_archived(db, project_id, True))
+def archive_project(
+    project_id: str, payload: ProjectStatusChange | None = None, db: Session = Depends(get_db)
+):
+    return serialize(set_archived(db, project_id, True, payload.expected_version if payload else None))
 
 @router.post("/projects/{project_id}/restore", response_model=ProjectRead)
-def restore_project(project_id: str, db: Session = Depends(get_db)):
-    return serialize(set_archived(db, project_id, False))
+def restore_project(
+    project_id: str, payload: ProjectStatusChange | None = None, db: Session = Depends(get_db)
+):
+    return serialize(set_archived(db, project_id, False, payload.expected_version if payload else None))
 
 @router.post("/projects/{project_id}/assets", status_code=201)
 async def upload_project_asset(project_id: str, file: UploadFile = File(...), db: Session = Depends(get_db)):

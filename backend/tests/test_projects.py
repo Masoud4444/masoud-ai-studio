@@ -177,3 +177,40 @@ def test_project_search_is_case_insensitive_and_escapes_like_wildcards(client):
     assert description_match.status_code == 200
     assert description_match.json()["total"] == 1
     assert description_match.json()["items"][0]["name"] == "Studio Alpha"
+
+
+def test_archive_restore_use_optimistic_versioning_and_are_idempotent(client):
+    created = client.post("/api/v1/projects", json={"name": "Versioned lifecycle"})
+    assert created.status_code == 201
+    project = created.json()
+
+    archived = client.post(
+        f"/api/v1/projects/{project['id']}/archive",
+        json={"expected_version": project["version"]},
+    )
+    assert archived.status_code == 200
+    assert archived.json()["status"] == "archived"
+    assert archived.json()["version"] == 2
+
+    stale_restore = client.post(
+        f"/api/v1/projects/{project['id']}/restore",
+        json={"expected_version": project["version"]},
+    )
+    assert stale_restore.status_code == 409
+    assert stale_restore.json()["detail"]["code"] == "version_conflict"
+    assert stale_restore.json()["detail"]["current_version"] == 2
+
+    restored = client.post(
+        f"/api/v1/projects/{project['id']}/restore",
+        json={"expected_version": 2},
+    )
+    assert restored.status_code == 200
+    assert restored.json()["status"] == "active"
+    assert restored.json()["version"] == 3
+
+    replayed_restore = client.post(
+        f"/api/v1/projects/{project['id']}/restore",
+        json={"expected_version": 3},
+    )
+    assert replayed_restore.status_code == 200
+    assert replayed_restore.json()["version"] == 3

@@ -93,12 +93,21 @@ def update_project(db: Session, project_id: str, payload: ProjectUpdate) -> Proj
     db.refresh(project)
     return project
 
-def set_archived(db: Session, project_id: str, archived: bool) -> Project:
+def set_archived(
+    db: Session, project_id: str, archived: bool, expected_version: int | None = None
+) -> Project:
     project = get_project(db, project_id)
-    if archived and project.status == "active":
-        project.status, project.archived_at = "archived", datetime.now(timezone.utc)
-    elif not archived and project.status == "archived":
-        project.status, project.archived_at = "active", None
+    if expected_version is not None and project.version != expected_version:
+        raise HTTPException(status_code=409, detail={
+            "code": "version_conflict", "current_version": project.version,
+        })
+
+    target_status = "archived" if archived else "active"
+    if project.status == target_status:
+        return project
+
+    project.status = target_status
+    project.archived_at = datetime.now(timezone.utc) if archived else None
     project.version += 1
     project.updated_at = datetime.now(timezone.utc)
     db.commit()

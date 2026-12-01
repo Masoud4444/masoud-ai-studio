@@ -105,7 +105,11 @@ export function ProjectsPanel({ onOpen, onChanged }: { onOpen: (id: string) => v
     setError("");
     setNotice("");
     try {
-      await api<Project>(`/api/v1/projects/${project.id}/${archived ? "archive" : "restore"}`, { method: "POST" });
+      await api<Project>(`/api/v1/projects/${project.id}/${archived ? "archive" : "restore"}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ expected_version: project.version }),
+      });
       setNotice(archived ? `“${project.name}” archived. Its data was kept.` : `“${project.name}” restored.`);
       onChanged();
       if (archived && !includeArchived && items.length === 1 && offset > 0) setOffset(Math.max(0, offset - PAGE_SIZE));
@@ -239,7 +243,11 @@ export function ProjectDetailsPanel({ projectId, onBack, onChanged, onArchived }
     setSaving(true);
     setError("");
     try {
-      await api(`/api/v1/projects/${project.id}/archive`, { method: "POST" });
+      await api(`/api/v1/projects/${project.id}/archive`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ expected_version: project.version }),
+      });
       onArchived();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not archive project");
