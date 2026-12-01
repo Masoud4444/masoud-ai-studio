@@ -78,3 +78,20 @@ def test_creative_assets_reject_cross_story_owner_and_stale_edits():
         assert stale.status_code == 409
     finally:
         http.close(); app.dependency_overrides.clear(); Base.metadata.drop_all(bind=engine); engine.dispose()
+
+
+def test_file_cannot_be_detached_while_creative_reference_uses_it():
+    http, engine = client_fixture()
+    try:
+        project, character, asset_id = seed(http, "p")
+        record = make_record(http, project, character, asset_id)
+        assert record.status_code == 201
+        link = next(item for item in http.get(f"/api/v1/projects/{project['id']}/assets").json()
+                    if item["asset_id"] == asset_id)
+        response = http.delete(f"/api/v1/projects/{project['id']}/assets/{link['id']}")
+        assert response.status_code == 409
+        assert response.json()["detail"]["code"] == "project_asset_has_creative_references"
+        remaining = http.get(f"/api/v1/projects/{project['id']}/assets").json()
+        assert any(item["asset_id"] == asset_id for item in remaining)
+    finally:
+        http.close(); app.dependency_overrides.clear(); Base.metadata.drop_all(bind=engine); engine.dispose()

@@ -7,7 +7,7 @@ from fastapi import HTTPException, UploadFile
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
-from .models import Asset, Project, ProjectAsset
+from .models import Asset, CreativeAssetRecord, Project, ProjectAsset
 
 MAX_UPLOAD_BYTES = int(os.getenv("MASOUD_STUDIO_MAX_UPLOAD_BYTES", str(100 * 1024 * 1024)))
 STORAGE_ROOT = Path(os.getenv("MASOUD_STUDIO_STORAGE_ROOT", "./data/storage")).expanduser()
@@ -109,7 +109,15 @@ def list_project_assets(db: Session, project_id: str):
 
 def detach_project_asset(db: Session, project_id: str, link_id: str):
     link = db.scalar(select(ProjectAsset).where(ProjectAsset.id == link_id, ProjectAsset.project_id == project_id))
-    if link is None: raise HTTPException(404, detail={"code": "project_asset_not_found"})
+    if link is None:
+        raise HTTPException(404, detail={"code": "project_asset_not_found"})
+    referenced = db.scalar(select(CreativeAssetRecord.id).where(
+        CreativeAssetRecord.project_id == project_id,
+        CreativeAssetRecord.asset_id == link.asset_id,
+    ).limit(1))
+    if referenced is not None:
+        raise HTTPException(409, detail={"code": "project_asset_has_creative_references",
+                                         "message": "Archive or reassign every creative reference before detaching this file."})
     db.delete(link)
     db.commit()
     # Blob bytes are retained. Garbage collection must prove zero references before deletion.
