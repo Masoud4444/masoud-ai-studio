@@ -3,7 +3,7 @@ import json
 from datetime import datetime, timezone
 from uuid import uuid4
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, select
 from sqlalchemy.orm import Mapped, mapped_column, Session
 from .database import Base, get_db
@@ -70,21 +70,66 @@ class BibleRevision(Base):
     version:Mapped[int]=mapped_column(Integer,nullable=False); snapshot_json:Mapped[str]=mapped_column(Text,nullable=False)
     change_note:Mapped[str|None]=mapped_column(String(500)); created_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=_now,nullable=False)
 class CharacterIn(BaseModel):
-    name:str=Field(min_length=1,max_length=180); role:str=Field(default="supporting",max_length=80); age:str|None=None
+    name:str=Field(min_length=1,max_length=180); role:str=Field(default="supporting",min_length=1,max_length=80); age:str|None=None
     appearance:dict=Field(default_factory=dict); psychology:dict=Field(default_factory=dict); backstory:str|None=None
     goals:str|None=None; conflict:str|None=None; arc:str|None=None; voice_notes:str|None=None
+
+    @field_validator("name", "role")
+    @classmethod
+    def trim_required_text(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Field cannot be blank")
+        return value
+
 class CharacterEdit(CharacterIn): expected_version:int=Field(ge=1)
 class LocationIn(BaseModel):
-    name:str=Field(min_length=1,max_length=180); location_type:str=Field(default="place",max_length=80)
+    name:str=Field(min_length=1,max_length=180); location_type:str=Field(default="place",min_length=1,max_length=80)
     description:str|None=None; geography:dict=Field(default_factory=dict); culture:dict=Field(default_factory=dict)
+
+    @field_validator("name", "location_type")
+    @classmethod
+    def trim_required_text(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Field cannot be blank")
+        return value
+
 class LocationEdit(LocationIn): expected_version:int=Field(ge=1)
 class RuleIn(BaseModel):
     category:str=Field(min_length=1,max_length=80); statement:str=Field(min_length=1,max_length=12000); rationale:str|None=None
+
+    @field_validator("category", "statement")
+    @classmethod
+    def trim_required_text(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Field cannot be blank")
+        return value
+
 class RelationshipIn(BaseModel):
     source_id:str=Field(min_length=36,max_length=36); target_id:str=Field(min_length=36,max_length=36)
     kind:str=Field(min_length=1,max_length=100); description:str|None=None
+
+    @field_validator("kind")
+    @classmethod
+    def trim_kind(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Relationship kind cannot be blank")
+        return value
+
 class SceneCharacterIn(BaseModel):
-    character_id:str=Field(min_length=36,max_length=36); presence_type:str=Field(default="present",max_length=40); note:str|None=None
+    character_id:str=Field(min_length=36,max_length=36); presence_type:str=Field(default="present",min_length=1,max_length=40); note:str|None=None
+
+    @field_validator("presence_type")
+    @classmethod
+    def trim_presence_type(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Presence type cannot be blank")
+        return value
+
 class SceneLocationIn(BaseModel):
     location_id:str=Field(min_length=36,max_length=36); note:str|None=None
 router=APIRouter(prefix="/api/v1",tags=["character-world"])
