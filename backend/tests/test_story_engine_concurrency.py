@@ -150,3 +150,26 @@ def test_ai_scene_proposal_apply_claims_story_version_and_is_one_time(story_db):
     assert stale.value.status_code == 409
     assert stale.value.detail["code"] == "story_scenes_already_applied"
     assert get_story(db, story["id"])["scene_count"] == 1
+
+
+
+def test_scene_reorder_claims_story_version_atomically(story_db):
+    from backend.app.story_engine import create_scene, reorder_scenes
+    from backend.app.story_schemas import StorySceneCreate
+
+    db, story = story_db
+    first = create_scene(db, story["id"], StorySceneCreate(title="First"))
+    second = create_scene(db, story["id"], StorySceneCreate(title="Second"))
+    first_id, second_id = first["scene"]["id"], second["scene"]["id"]
+
+    reordered = reorder_scenes(db, story["id"], 3, [second_id, first_id])
+    assert [scene["id"] for scene in reordered["scenes"]] == [second_id, first_id]
+    assert reordered["version"] == 4
+
+    with pytest.raises(HTTPException) as stale:
+        reorder_scenes(db, story["id"], 3, [first_id, second_id])
+    assert stale.value.status_code == 409
+    assert stale.value.detail["code"] == "story_version_conflict"
+    current = get_story(db, story["id"])
+    assert [scene["id"] for scene in current["scenes"]] == [second_id, first_id]
+    assert current["version"] == 4

@@ -164,13 +164,27 @@ def delete_scene(db:Session,story_id:str,scene_id:str):
 
 def reorder_scenes(db: Session, story_id: str, expected_story_version: int, scene_ids: list[str]):
     story = _get(db, story_id)
-    if story.version != expected_story_version:
-        raise HTTPException(status_code=409, detail={"code": "story_version_conflict", "current_version": story.version})
     scenes = db.scalars(select(StoryScene).where(StoryScene.story_id == story_id).order_by(StoryScene.position)).all()
     current_ids = {scene.id for scene in scenes}
     requested_ids = set(scene_ids)
     if len(scene_ids) != len(requested_ids) or requested_ids != current_ids:
         raise HTTPException(status_code=422, detail={"code": "scene_order_must_contain_each_scene_once"})
+
+    claimed = db.execute(
+        update(Story)
+        .where(Story.id == story_id, Story.version == expected_story_version)
+        .values(version=Story.version + 1, updated_at=_now())
+        .execution_options(synchronize_session=False)
+    )
+    if claimed.rowcount != 1:
+        db.rollback()
+        current = db.get(Story, story_id)
+        raise HTTPException(status_code=409, detail={
+            "code": "story_version_conflict",
+            "current_version": current.version if current else None,
+        })
+    db.refresh(story)
+
     by_id = {scene.id: scene for scene in scenes}
     # Move through unique negative positions to avoid transient unique-index collisions.
     for index, scene_id in enumerate(scene_ids, 1):
@@ -178,7 +192,8 @@ def reorder_scenes(db: Session, story_id: str, expected_story_version: int, scen
     db.flush()
     for index, scene_id in enumerate(scene_ids, 1):
         by_id[scene_id].position = index
-    _bump(db, story, "Scene order changed")
+    db.flush()
+    _snapshot(db, story, "Scene order changed")
     db.commit()
     db.refresh(story)
     return _payload(db, story, True)

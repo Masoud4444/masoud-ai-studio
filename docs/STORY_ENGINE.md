@@ -10,7 +10,7 @@ The Story Engine stores versioned story dossiers, ordered scenes, immutable revi
 - Version checks are enforced in the SQL UPDATE predicate, not only by checking an ORM object before writing. A stale or concurrent editor receives HTTP 409 and cannot overwrite a newer edit.
 - Scene changes increment the parent story version atomically, preserving a monotonic version for the story dossier and its revision history.
 - Required story, scene, and act titles/text are trimmed; whitespace-only values are rejected at schema validation.
-- Reordering requires the expected story version and an exact permutation of all scene IDs.
+- Reordering requires the expected story version and an exact permutation of all scene IDs; the version claim is enforced atomically before positions are changed.
 - AI outline and scene-generation application claim the story version with an atomic SQL compare-and-swap before appending scenes. The task's one-time applied marker and story revision are committed in the same transaction. Generated content remains review-only until explicitly applied.
 
 ## Limits and acceptance
