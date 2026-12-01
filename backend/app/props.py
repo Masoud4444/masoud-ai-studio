@@ -3,8 +3,8 @@ from datetime import datetime, timezone
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
-from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, select
+from pydantic import BaseModel, Field, field_validator
+from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, select, update
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from .character_world import Character
@@ -41,6 +41,14 @@ class PropIn(BaseModel):
     initial_state: str | None = Field(default=None, max_length=4000)
     current_holder_id: str | None = Field(default=None, min_length=36, max_length=36)
 
+    @field_validator("name", "category")
+    @classmethod
+    def trim_required_text(cls, value: str) -> str:
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("Field cannot be blank")
+        return normalized
+
 
 class PropEdit(BaseModel):
     expected_version: int = Field(ge=1)
@@ -51,6 +59,14 @@ class PropEdit(BaseModel):
     initial_state: str | None = Field(default=None, max_length=4000)
     current_holder_id: str | None = Field(default=None, min_length=36, max_length=36)
     status: str = Field(default="active", pattern="^(active|lost|destroyed|retired)$")
+
+    @field_validator("name", "category")
+    @classmethod
+    def trim_required_text(cls, value: str) -> str:
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("Field cannot be blank")
+        return normalized
 
 
 router = APIRouter(prefix="/api/v1/stories/{sid}/props", tags=["story-props"])
@@ -124,27 +140,43 @@ def update_prop(sid: str, prop_id: str, payload: PropEdit, db: Session = Depends
     prop = db.get(StoryProp, prop_id)
     if prop is None or prop.story_id != sid:
         raise HTTPException(404, detail={"code": "story_prop_not_found"})
-    if prop.version != payload.expected_version:
-        raise HTTPException(409, detail={"code": "story_prop_version_conflict", "current_version": prop.version})
     _validate_holder(db, sid, payload.current_holder_id)
     duplicate = db.scalar(
         select(StoryProp).where(
             StoryProp.story_id == sid,
-            StoryProp.name.ilike(payload.name.strip()),
+            StoryProp.name.ilike(payload.name),
             StoryProp.id != prop_id,
         )
     )
     if duplicate:
         raise HTTPException(409, detail={"code": "story_prop_name_conflict"})
-    prop.name = payload.name.strip()
-    prop.category = payload.category.strip().casefold()
-    prop.description = payload.description
-    prop.origin = payload.origin
-    prop.initial_state = payload.initial_state
-    prop.current_holder_id = payload.current_holder_id
-    prop.status = payload.status
-    prop.version += 1
-    prop.updated_at = _now()
+    result = db.execute(
+        update(StoryProp)
+        .where(
+            StoryProp.id == prop_id,
+            StoryProp.story_id == sid,
+            StoryProp.version == payload.expected_version,
+        )
+        .values(
+            name=payload.name,
+            category=payload.category.casefold(),
+            description=payload.description,
+            origin=payload.origin,
+            initial_state=payload.initial_state,
+            current_holder_id=payload.current_holder_id,
+            status=payload.status,
+            version=StoryProp.version + 1,
+            updated_at=_now(),
+        )
+        .execution_options(synchronize_session=False)
+    )
+    if result.rowcount != 1:
+        db.rollback()
+        current = db.get(StoryProp, prop_id)
+        raise HTTPException(409, detail={
+            "code": "story_prop_version_conflict",
+            "current_version": current.version if current and current.story_id == sid else None,
+        })
     db.commit()
     db.refresh(prop)
     return _out(prop)
