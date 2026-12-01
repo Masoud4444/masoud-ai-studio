@@ -56,8 +56,9 @@ def post_project(payload: ProjectCreate, db: Session = Depends(get_db)):
 
 @router.get("/projects", response_model=ProjectPage)
 def get_projects(limit: int = Query(50, ge=1, le=200), offset: int = Query(0, ge=0),
-                 include_archived: bool = False, db: Session = Depends(get_db)):
-    items, total = list_projects(db, limit, offset, include_archived)
+                 include_archived: bool = False, search: str | None = Query(None, max_length=120),
+                 db: Session = Depends(get_db)):
+    items, total = list_projects(db, limit, offset, include_archived, search)
     return {"items": [serialize(item) for item in items], "total": total, "limit": limit, "offset": offset}
 
 @router.get("/projects/{project_id}", response_model=ProjectRead)

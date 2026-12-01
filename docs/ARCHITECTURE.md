@@ -27,7 +27,7 @@ Modules own their domain logic, schemas, persistence interfaces, and API contrac
 
 Initial domains include:
 
-- Studio OS and project management
+- Studio OS, project lifecycle and validated project-wide creative context
 - Research and source provenance
 - Story and narrative development
 - Characters, worlds, and continuity
@@ -42,6 +42,7 @@ Initial domains include:
 
 - SQLite is the initial database, with Alembic migrations.
 - Keep important relationships relational; use JSON only for genuinely flexible metadata.
+- Keep the validated project context in its own additive schema-backed column, separate from generic settings and metadata.
 - Use content hashes for immutable blobs and deduplication.
 - Separate project assets from the universal library.
 - Never delete a blob while active references remain.

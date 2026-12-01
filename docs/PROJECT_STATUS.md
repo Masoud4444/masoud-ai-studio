@@ -36,7 +36,10 @@ This snapshot supersedes older dated notes below where they describe the install
 - Worker Supervisor: handler allowlist, lease heartbeat, bounded JSON results, sanitized handler errors and graceful shutdown. Disabled by default; when explicitly enabled, the app registers the local story and storyboard handlers. The cloud dispatcher is registered only when its endpoint and credentials are configured.
 - Production Orchestrator: code-defined `creative.preproduction` v1 workflow, persisted runs/steps, idempotent creation, approval gates, pause/resume/cancel.
 - Agent Manager: draft/enabled/disabled lifecycle, versioned config, provider/model checks, permissions/tool grants, approval requirements for write/execute grants, audit events and internal budget reservation ledger. A first text-only Agent Runtime is implemented at `POST /api/v1/agents/{agent_id}/run`, with explicit `ai.generate` permission, required model pricing, conservative pre-call budget reservation and Gateway idempotency.
-- Story Engine v0.1: project-linked story dossiers (format, genre, audience, premise, logline, synopsis, creative intent and lifecycle status), ordered scene outline records (slugline, summary, dramatic purpose, setting, beats and script body), optimistic version checks and immutable full-story snapshots after every mutation. Revision history is read-only.\n- Timeline & Event Continuity: story-scoped in-world events, explicit before/after constraints, cycle prevention and deterministic topological-layer analysis. Screenplay scene order is not treated as in-world chronology.\n- Story Prop Registry: canonical story-scoped props with ownership checks, lifecycle status, holder links and optimistic versioning; continuity facts resolve registered prop IDs.\n- Research Vault v0.2: source records, reusable project-source links, asset references, metadata-only URL records, bounded local PDF/DOCX extraction in a timed subprocess, exact evidence excerpts with page/paragraph locators, SHA-256 evidence deduplication, project claims, supporting/contradicting/contextualizing relationships, review gates, append-only provenance events and project-scoped full-text search across source metadata, evidence and claims. No migration required for search.
+- Story Engine v0.1: project-linked story dossiers (format, genre, audience, premise, logline, synopsis, creative intent and lifecycle status), ordered scene outline records (slugline, summary, dramatic purpose, setting, beats and script body), optimistic version checks and immutable full-story snapshots after every mutation. Revision history is read-only.
+- Timeline & Event Continuity: story-scoped in-world events, explicit before/after constraints, cycle prevention and deterministic topological-layer analysis. Screenplay scene order is not treated as in-world chronology.
+- Story Prop Registry: canonical story-scoped props with ownership checks, lifecycle status, holder links and optimistic versioning; continuity facts resolve registered prop IDs.
+- Research Vault v0.2: source records, reusable project-source links, asset references, metadata-only URL records, bounded local PDF/DOCX extraction in a timed subprocess, exact evidence excerpts with page/paragraph locators, SHA-256 evidence deduplication, project claims, supporting/contradicting/contextualizing relationships, review gates, append-only provenance events and project-scoped full-text search across source metadata, evidence and claims. No migration required for search.
 
 ## Implemented frontend
 
@@ -46,7 +49,10 @@ This snapshot supersedes older dated notes below where they describe the install
 - AI agents: create draft profiles, view registry, enable/disable where provider/model requirements permit.
 - Assets: project selection, upload, list and detach. Detach does not delete the shared content-addressed blob.
 - Research Vault workspace: register sources, browse project-linked sources, capture exact evidence excerpts/locators, create project claims, link evidence as support/contradiction/context, accept/reject claims only when the required evidence relation exists, and search source metadata, excerpts, locators and claims with optional project scope. Existing project assets can be attached to source records, and the API verifies the asset is linked to the selected project. HTTP-level integration tests cover source creation, evidence capture, claim acceptance and safe refusal to detach referenced sources.
-- Story Engine workspace: create project stories, add/remove ordered scenes, change lifecycle status and inspect immutable revision history.\n- Characters & Worlds: character/world profiles, relationships, locations, world rules, scene links, continuity facts/issues and registered prop management.\n- Timeline workspace: in-world event creation, scene references, explicit chronology relations and partial-order analysis.\n- Video & Audio, Compliance and Settings remain staged modules.
+- Story Engine workspace: create project stories, add/remove ordered scenes, change lifecycle status and inspect immutable revision history.
+- Characters & Worlds: character/world profiles, relationships, locations, world rules, scene links, continuity facts/issues and registered prop management.
+- Timeline workspace: in-world event creation, scene references, explicit chronology relations and partial-order analysis.
+- Video & Audio, Compliance and Settings remain staged modules.
 - Windows setup/start scripts and frontend guide are present under `scripts/` and `docs/FRONTEND.md`. The setup script checks Python 3.11+/Node.js 20+, installs dependencies, builds the frontend, then applies migrations.
 
 
@@ -260,7 +266,24 @@ Never infer one status from another.
 - The packaged Windows application now invokes a dedicated one-file `MasoudDocumentParser.exe` helper for PDF/DOCX extraction, preserving the existing bounded subprocess boundary when the main application is frozen.
 - The Windows installer workflow builds the helper separately and includes a DOCX extraction smoke check before packaging the installer.
 - The parser subprocess receives only a small environment allowlist and is launched without opening a console window.
-\n\n## Windows installer verification detail\n\n- Built installer: `Masoud-AI-Studio-Setup-0.3.0-x64.exe` inside the `Masoud-AI-Studio-Windows-x64` Actions artifact.\n- Source commit: `1f7680f86cec7a8d34bad06dc5ac28f5ece7e6b8`.\n- Artifact ZIP SHA-256: `c5e5b99033c2c3074d5fe261a0b37c8839c77a07423543599446db7ab6d532c1`.\n- Installer EXE SHA-256: `6cb4f1ab87d9334ec93da47d7941e6f5d00927d607ecdb591d7ff35a2c4290e3`.\n- This is an unsigned preview installer. The successful runner smoke test does not prove installation acceptance on the user's own Windows device.\n\n\n## Packaged loopback request hardening — 2026-11-19\n\n- Packaged desktop mode validates the incoming Host hostname and port against the configured loopback listener, rejecting arbitrary Host values used in DNS-rebinding attempts.\n- Requests carrying an Origin header must originate from the same loopback origin and port; browser cross-origin requests are rejected. Origin-less local CLI clients remain supported.\n- This is a browser-origin/Host boundary, not user authentication. Local processes running as the same Windows user can still access the API; authentication and authorization remain outstanding.\n- Added focused regression tests for same-origin acceptance, DNS-rebinding Host rejection, cross-origin rejection and Origin-less CLI access. These new tests are part of the normal CI run; previously passing test suites were not manually rerun.\n
+
+
+## Windows installer verification detail
+
+- Built installer: `Masoud-AI-Studio-Setup-0.3.0-x64.exe` inside the `Masoud-AI-Studio-Windows-x64` Actions artifact.
+- Source commit: `1f7680f86cec7a8d34bad06dc5ac28f5ece7e6b8`.
+- Artifact ZIP SHA-256: `c5e5b99033c2c3074d5fe261a0b37c8839c77a07423543599446db7ab6d532c1`.
+- Installer EXE SHA-256: `6cb4f1ab87d9334ec93da47d7941e6f5d00927d607ecdb591d7ff35a2c4290e3`.
+- This is an unsigned preview installer. The successful runner smoke test does not prove installation acceptance on the user's own Windows device.
+
+
+## Packaged loopback request hardening — 2026-11-19
+
+- Packaged desktop mode validates the incoming Host hostname and port against the configured loopback listener, rejecting arbitrary Host values used in DNS-rebinding attempts.
+- Requests carrying an Origin header must originate from the same loopback origin and port; browser cross-origin requests are rejected. Origin-less local CLI clients remain supported.
+- This is a browser-origin/Host boundary, not user authentication. Local processes running as the same Windows user can still access the API; authentication and authorization remain outstanding.
+- Added focused regression tests for same-origin acceptance, DNS-rebinding Host rejection, cross-origin rejection and Origin-less CLI access. These new tests are part of the normal CI run; previously passing test suites were not manually rerun.
+
 
 ## Local Settings center v0.1 — 2026-11-19
 

@@ -70,3 +70,18 @@
 
 /* Project asset actions: keep preview, download and detach usable on narrow screens. */
 .asset-actions{display:flex;align-items:center;justify-content:flex-end;gap:7px;flex-wrap:wrap}.asset-actions a{text-decoration:none;white-space:nowrap}.asset-actions .secondary-button,.asset-actions .danger-button{display:inline-flex;align-items:center;justify-content:center;min-height:30px;padding:6px 9px;font-size:10px}@media(max-width:650px){.asset-row{align-items:flex-start;flex-wrap:wrap}.asset-main{flex:1 1 calc(100% - 48px)}.asset-actions{width:100%;justify-content:flex-start;padding-left:46px}}
+
+
+/* Project context editor and server-backed project pagination. */
+.project-context-section{margin-top:22px;padding-top:18px;border-top:1px solid var(--line)}
+.project-context-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:7px}
+.project-context-heading h3{font-size:13px;margin:0}
+.project-context-heading>span{font-size:8px;letter-spacing:1px;color:#a994ff}
+.project-context-intro{margin:0 0 16px;color:#9298a7;font-size:10px;line-height:1.6}
+.project-context-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px}
+.project-context-grid .field-label{min-width:0}
+.project-context-grid textarea{min-height:72px}
+.project-pagination{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:18px;padding-top:14px;border-top:1px solid var(--line);color:#9298a7;font-size:10px}
+.project-pagination>div{display:flex;gap:7px;flex-wrap:wrap}
+.project-pagination .secondary-button{padding:7px 10px;font-size:10px}
+@media(max-width:680px){.project-context-grid{grid-template-columns:1fr}.project-pagination{align-items:flex-start;flex-direction:column}.project-pagination>div{width:100%}.project-pagination .secondary-button{flex:1}}

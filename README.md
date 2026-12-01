@@ -22,8 +22,8 @@ A public-code, private-by-design, local-first AI creative production studio for 
 ## Current implementation
 
 ### Backend
-- FastAPI, SQLAlchemy 2, SQLite and Alembic migrations through 0020.
-- Project lifecycle API with optimistic version checks.
+- FastAPI, SQLAlchemy 2, SQLite and Alembic migrations through 0021.
+- Project lifecycle API with optimistic version checks, server-backed search/pagination and a validated, versioned Project Context record.
 - Content-addressed local storage and project asset linking.
 - AI Provider registry, encrypted credentials, SSRF-aware URL validation and OpenAI-compatible non-streaming gateway.
 - Model registry, usage ledger, manually configured pricing and cost estimates.
@@ -39,7 +39,7 @@ A public-code, private-by-design, local-first AI creative production studio for 
 
 ### Frontend
 - React, TypeScript, Vite and responsive dark studio shell.
-- Overview, Projects, Production, AI Agents and Assets workspaces.
+- Overview, paginated Projects library, editable Project Context, Production, AI Agents and Assets workspaces.
 - Research Vault workspace with source/evidence/claim management, search and document extraction.
 - Story Engine workspace for story dossiers, scenes and revision history.
 - Storyboard workspace for screenplay-linked shots, reviewed image takes and FFmpeg-based animatic rendering with OpenTimelineIO interchange.
