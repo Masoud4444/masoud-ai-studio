@@ -3,7 +3,7 @@ import re
 from datetime import datetime, timezone
 from uuid import uuid4
 from fastapi import HTTPException
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from .models import Project
@@ -72,23 +72,42 @@ def update_project(db: Session, project_id: str, payload: ProjectUpdate) -> Proj
     project = get_project(db, project_id)
     if project.status != "active":
         raise HTTPException(status_code=409, detail={"code": "project_archived"})
-    if project.version != payload.expected_version:
-        raise HTTPException(status_code=409, detail={"code": "version_conflict", "current_version": project.version})
+
+    values = {}
     for key, value in payload.model_dump(exclude={"expected_version"}, exclude_unset=True).items():
         if key == "settings" and value is not None:
-            project.settings_json = json.dumps(value)
+            values["settings_json"] = json.dumps(value)
         elif key == "metadata" and value is not None:
-            project.metadata_json = json.dumps(value)
+            values["metadata_json"] = json.dumps(value)
         elif key == "context" and value is not None:
-            project.context_json = ProjectContext.model_validate(value).model_dump_json()
+            values["context_json"] = ProjectContext.model_validate(value).model_dump_json()
         elif key == "name" and value is not None:
-            project.name = value.strip()
+            values["name"] = value.strip()
         elif key == "description":
-            project.description = value
+            values["description"] = value
         elif key == "project_type" and value is not None:
-            project.project_type = value
-    project.version += 1
-    project.updated_at = datetime.now(timezone.utc)
+            values["project_type"] = value
+    values["version"] = Project.version + 1
+    values["updated_at"] = datetime.now(timezone.utc)
+
+    result = db.execute(
+        update(Project)
+        .where(
+            Project.id == project_id,
+            Project.status == "active",
+            Project.version == payload.expected_version,
+        )
+        .values(**values)
+        .execution_options(synchronize_session=False)
+    )
+    if result.rowcount != 1:
+        db.rollback()
+        current = get_project(db, project_id)
+        if current.status != "active":
+            raise HTTPException(status_code=409, detail={"code": "project_archived"})
+        raise HTTPException(status_code=409, detail={
+            "code": "version_conflict", "current_version": current.version,
+        })
     db.commit()
     db.refresh(project)
     return project
@@ -106,10 +125,25 @@ def set_archived(
     if project.status == target_status:
         return project
 
-    project.status = target_status
-    project.archived_at = datetime.now(timezone.utc) if archived else None
-    project.version += 1
-    project.updated_at = datetime.now(timezone.utc)
+    expected = expected_version if expected_version is not None else project.version
+    now = datetime.now(timezone.utc)
+    result = db.execute(
+        update(Project)
+        .where(Project.id == project_id, Project.version == expected)
+        .values(
+            status=target_status,
+            archived_at=now if archived else None,
+            version=Project.version + 1,
+            updated_at=now,
+        )
+        .execution_options(synchronize_session=False)
+    )
+    if result.rowcount != 1:
+        db.rollback()
+        current = get_project(db, project_id)
+        raise HTTPException(status_code=409, detail={
+            "code": "version_conflict", "current_version": current.version,
+        })
     db.commit()
     db.refresh(project)
     return project
