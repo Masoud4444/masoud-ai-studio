@@ -5,10 +5,10 @@ Last updated: 2026-12-01
 ## Current release snapshot — 2026-12-01
 
 - Active development branch: `implementation/bootstrap-001`, current code HEAD `5f7e2db`. The `main` branch remains untouched at `f8f8a6e56f9fdfbc029c9350d45baf7bf0751ac3`.
-- Latest successful Windows x64 preview installer: [GitHub Actions run 46618636061](https://github.com/Masoud4444/masoud-ai-studio/actions/runs/46618636061), built from `5a5623c`. Package job passed. The installer remains unsigned; hosted runner success does not prove installation or backup-restore acceptance on the user's own Windows PC.
+- Latest successful Windows x64 preview installer: [GitHub Actions run 46646844794](https://github.com/Masoud4444/masoud-ai-studio/actions/runs/46646844794), built from `4691f80`. Package job passed. The installer remains unsigned; hosted runner success does not prove installation or backup-restore acceptance on the user's own Windows PC.
 - The installer remains unsigned and opens the UI in the system browser rather than a native Tauri window. The successful runner build does **not** prove installation or backup-restore acceptance on the user's own Windows PC.
 - Latest complete backend suite: **230 passed, 1 warning** on `4691f80` [run 46646844752](https://github.com/Masoud4444/masoud-ai-studio/actions/runs/46646844752).
-- Latest successful frontend build: `4b5d387` [run 46613818982](https://github.com/Masoud4444/masoud-ai-studio/actions/runs/46613818982). Storyboard/take-review, backup, task-result, execution-routing, artifact and settings-diagnostics focused workflows passed on `f69b79a`.
+- Storyboard/take-review, backup, task-result, execution-routing, artifact and settings-diagnostics focused workflows passed on `f69b79a`.
 - Latest frontend build: `5f7e2db` [run 46647655406](https://github.com/Masoud4444/masoud-ai-studio/actions/runs/46647655406), including the Character Model Sheets UI. Windows installer for this UI commit is running [run 46647655397](https://github.com/Masoud4444/masoud-ai-studio/actions/runs/46647655397).
 - The packaged build protects the credential key with Windows DPAPI. Authentication/authorization is still absent; keep the service on loopback and do not expose it to a LAN or the internet.
 - The Persian first-run guide is [docs/QUICK_START_FA.md](QUICK_START_FA.md); detailed installation, backup/restore and data relocation instructions are in [docs/INSTALLATION.md](INSTALLATION.md).
@@ -29,7 +29,7 @@ This snapshot supersedes older dated notes below where they describe the install
 
 - Storyboard & Animatic v0.1: screenplay-evidence-linked shots, ordered shot metadata, reviewable image takes, ComfyUI image/video adapters, approved-take-only FFmpeg animatic rendering and OpenTimelineIO timeline interchange. Animatic output is stored in project assets and attached to the completed Task Manager record. v1 is silent/picture-only; audio and full editing remain staged.
 
-- FastAPI application, SQLAlchemy 2 models, SQLite baseline and Alembic migrations 0001–0022.
+- FastAPI application, SQLAlchemy 2 models, SQLite baseline and Alembic migrations 0001–0023.
 - Project create/list/read/update/archive/restore API, optimistic version checks, duplicate-slug handling, escaped server-side search and pagination.
 - First-class Project Context stored separately from generic metadata, schema-validated and updated under the same project version contract.
 - Content-addressed asset storage using SHA-256, streamed uploads, size limits, temporary staging, atomic placement, MIME sniffing, filename sanitization, project listing and detach.
@@ -43,6 +43,7 @@ This snapshot supersedes older dated notes below where they describe the install
 - Concurrency hardening: Project update/archive/restore, Research Vault assessment writes, Timeline event edits, continuity fact edits, Story/scene edits and scene reordering, reviewed AI outline/scene application, Character/Location Bible edits, Story Prop Registry edits, Agent Manager configuration edits, Storyboard shot edits and take-review transitions now use database-level expected-version claims. Regression coverage verifies stale writers cannot overwrite accepted edits or duplicate proposal application.
 - Story Prop Registry: canonical story-scoped props with ownership checks, lifecycle status, holder links and optimistic versioning; continuity facts resolve registered prop IDs.
 - Research Vault v0.3: source records, reusable project-source links, asset references, metadata-only URL records, bounded local PDF/DOCX extraction in a timed subprocess, exact evidence excerpts, SHA-256 evidence deduplication, project claims and evidence relations, append-only provenance, project-scoped full-text search, and versioned human-reviewed source-quality dimensions. Assessment updates are optimistic and audited; the product intentionally does not invent a universal numeric credibility score.
+- Creative Asset Library backend v0.1: versioned semantic records reuse existing project assets and attach them to projects, stories, characters, locations, props, scenes or shots; prompts/provenance, supersession, review events and a single current approved revision per owner/category are persisted by migration 0023.
 
 ## Implemented frontend
 
@@ -55,7 +56,7 @@ This snapshot supersedes older dated notes below where they describe the install
 - Research Vault workspace: register sources, browse project-linked sources, capture exact evidence excerpts/locators, create project claims, link evidence as support/contradiction/context, review claims, assess source tier/author/methodology/independence/recency with limitations and reviewer notes, and search records by project scope. Assessment revisions are audited and protected by expected-version checks. Shared Project Context summary/edit path is available.
 - Story Engine workspace: create project stories, edit/reorder/add/remove scenes, review immutable revisions and request AI outline/scene proposals. Explicit generation requests include a bounded Project Context snapshot and Canonical Bible; proposals require human approval. Shared context is visible and editable.
 - Project-scoped workspace loading ignores stale responses after project switches; Research Vault clears project-specific search/evidence/drafts, and Story Engine clears open story editors and pending AI proposals when switching projects.
-- Characters & Worlds: character/world profiles, relationships, locations, world rules, scene links, continuity facts/issues and registered prop management; shared Project Context summary/edit path.
+- Characters & Worlds: character/world profiles, relationships, locations, world rules, scene links, continuity facts/issues and registered prop management; shared Project Context summary/edit path. Initial Character Model Sheets UI links uploaded project images to canonical characters by typed category, lists revisions and supports submit/re-submit, approve and reject.
 - Timeline workspace: in-world event creation, scene references, explicit chronology relations and partial-order analysis; shared Project Context summary/edit path.
 - Video & Audio now includes a project-scoped media review library with browser preview for supported audio/video formats, download and safe detach; generation and silent animatic rendering remain in Storyboard. Audio generation, mixing, captions, full editing and Compliance remain staged. Settings already includes backup/restore preferences and local diagnostics; advanced settings remain staged.
 - Windows setup/start scripts and frontend guide are present under `scripts/` and `docs/FRONTEND.md`. The setup script checks Python 3.11+/Node.js 20+, installs dependencies, builds the frontend, then applies migrations.
