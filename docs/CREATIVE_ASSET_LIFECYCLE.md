@@ -1,6 +1,6 @@
 # Creative Asset Lifecycle
 
-Status: **Backend v0.1 and initial Character Model Sheets UI implemented; unified library and broader integration pending**
+Status: **Backend v0.2 and unified project library UI implemented; dependency graph and broader production integration pending**
 Date: 2026-12-01
 
 ## Purpose
@@ -95,30 +95,37 @@ The initial implementation may expose focused screens in Assets, Characters & Wo
 - All creative records are project-scoped and remain private/local by default.
 - Backup includes all linked blobs and their metadata. Restore verifies hashes and reports missing/corrupt files.
 - No automatic garbage collection or destructive replacement is allowed until reference counting and a dry-run audit prove that a blob is unreferenced.
+- Project files referenced by a creative record cannot be detached through the storage API; the API returns a conflict and preserves the project link.
 - Project archive/restore must preserve all creative assets and their links.
 - Export/import should preserve IDs or stable mappings, version history, provenance and approval state.
 
-## Backend v0.1 delivered
+## Backend v0.2 delivered
 
 - Alembic migration `0023_creative_asset_lifecycle` adds versioned semantic records and append-only review events.
 - Existing project assets can be linked to project, story, character, location, prop, scene or storyboard shot owners after strict project/story ownership checks.
 - Each owner + category family receives monotonic revisions; records retain immutable Asset SHA-256 identity, prompt snapshot, provenance, explicit supersession and human review notes.
 - Review transitions use expected-version claims. Only one current approved record per owner/category is permitted by a partial unique index; a newer approval supersedes the previous approved revision.
 - Project-scoped list, edit, review and history endpoints are available under `/api/v1/projects/{project_id}/creative-assets`.
-- The new backend slice passed the full backend suite: 230 passed, 1 warning on commit `4691f80` (run [46646844752](https://github.com/Masoud4444/masoud-ai-studio/actions/runs/46646844752)).
+- The original backend v0.1 slice passed the full backend suite: 230 passed, 1 warning on commit `4691f80` (run [46646844752](https://github.com/Masoud4444/masoud-ai-studio/actions/runs/46646844752)).
+- The storage detach path now checks semantic creative references and refuses to detach a project file that is still used by a registered reference. Regression coverage verifies the link remains present after the rejected request.
+- Backend tests and execution-artifact regression passed on commit `e446a6b` (run [46650196201](https://github.com/Masoud4444/masoud-ai-studio/actions/runs/46650196201), [46650196367](https://github.com/Masoud4444/masoud-ai-studio/actions/runs/46650196367)).
 
-## UI v0.1 delivered
+## UI v0.2 delivered
 
 - Characters & Worlds now lists project image assets for the selected project and lets the operator attach one to a canonical character under a typed sheet category.
 - Initial categories include master, face, turnaround, expression, pose, wardrobe, color/material, animation, consistency and production guides.
 - The UI lists each character's sheet revisions and supports submit/re-submit, approve and reject. Revisions remain in the backend history; approving a newer revision supersedes the prior approved one.
-- Frontend build passed on commit `5f7e2db` (run [46647655406](https://github.com/Masoud4444/masoud-ai-studio/actions/runs/46647655406)).
+- The Assets workspace now shows a project-wide library view combining stored files and semantic creative-reference records.
+- Operators can register uploaded files under typed categories (character sheets, story/world Bibles, storyboard frames/shots, audio, music, exports and more), attach them to project/story/character/location/prop/scene/shot owners, and retain title, description and prompt snapshot.
+- The library shows revision, approval state, owner and review actions; it exposes revision history and the original stored binary. The existing Character & Worlds sheet workflow remains available.
+- The UI build passed on commit `e74e5b8` (run [46650000223](https://github.com/Masoud4444/masoud-ai-studio/actions/runs/46650000223)).
 
 ## Remaining implementation sequence
 
 1. Add thumbnails, preview and side-by-side version comparison to the Character Model Sheets workspace.
-2. Add project-wide Creative Asset Library filters in Assets and connect Storyboard takes, production outputs and task artifacts to shared library views without duplicating storage.
-3. Add end-to-end tests for backup/restore, project switching and persistence across application restart.
+2. Add dependency links between source references and downstream storyboard/media records; flag downstream outputs for review when an approved source changes.
+3. Connect Storyboard takes, production outputs and task artifacts to shared library views without duplicating storage.
+4. Add end-to-end tests for backup/restore, project switching and persistence across application restart.
 
 ## Acceptance criteria
 
