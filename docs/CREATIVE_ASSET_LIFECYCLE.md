@@ -1,6 +1,6 @@
 # Creative Asset Lifecycle
 
-Status: **Backend v0.1 implemented and tested; workspace UI and broader integration pending**
+Status: **Backend v0.1 and initial Character Model Sheets UI implemented; unified library and broader integration pending**
 Date: 2026-12-01
 
 ## Purpose
@@ -107,10 +107,17 @@ The initial implementation may expose focused screens in Assets, Characters & Wo
 - Project-scoped list, edit, review and history endpoints are available under `/api/v1/projects/{project_id}/creative-assets`.
 - The new backend slice passed the full backend suite: 230 passed, 1 warning on commit `4691f80` (run [46646844752](https://github.com/Masoud4444/masoud-ai-studio/actions/runs/46646844752)).
 
+## UI v0.1 delivered
+
+- Characters & Worlds now lists project image assets for the selected project and lets the operator attach one to a canonical character under a typed sheet category.
+- Initial categories include master, face, turnaround, expression, pose, wardrobe, color/material, animation, consistency and production guides.
+- The UI lists each character's sheet revisions and supports submit/re-submit, approve and reject. Revisions remain in the backend history; approving a newer revision supersedes the prior approved one.
+- Frontend build passed on commit `5f7e2db` (run [46647655406](https://github.com/Masoud4444/masoud-ai-studio/actions/runs/46647655406)).
+
 ## Remaining implementation sequence
 
-1. Add project-library filters and the Character Model Sheet workspace; map master, turnaround, expression, pose, wardrobe, color/material, animation, consistency and production guides to stable categories.
-2. Integrate Storyboard takes, production outputs and task artifacts into the shared library views without duplicating storage.
+1. Add thumbnails, preview and side-by-side version comparison to the Character Model Sheets workspace.
+2. Add project-wide Creative Asset Library filters in Assets and connect Storyboard takes, production outputs and task artifacts to shared library views without duplicating storage.
 3. Add end-to-end tests for backup/restore, project switching and persistence across application restart.
 
 ## Acceptance criteria
