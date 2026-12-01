@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { Clock, GitBranch, Plus, RefreshCw, ShieldCheck } from "lucide-react";
+import { ProjectContextSummary, type ProjectSummary } from "./ProjectContextSummary";
 
-type Project = { id: string; name: string };
+type Project = ProjectSummary;
 type Scene = { id: string; title: string; position: number };
 type Story = { id: string; title: string; scenes: Scene[] };
 type EventItem = {
@@ -23,7 +24,7 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
   return data as T;
 }
 
-export function TimelinePanel({ projects, selectedProjectId, onProjectChange }: { projects: Project[]; selectedProjectId?: string; onProjectChange?: (id: string) => void }) {
+export function TimelinePanel({ projects, selectedProjectId, onProjectChange, onEditContext }: { projects: Project[]; selectedProjectId?: string; onProjectChange?: (id: string) => void; onEditContext?: () => void }) {
   const [projectId, setProjectId] = useState(selectedProjectId ?? projects[0]?.id ?? "");
   const [stories, setStories] = useState<Story[]>([]);
   const [storyId, setStoryId] = useState("");
@@ -113,6 +114,7 @@ export function TimelinePanel({ projects, selectedProjectId, onProjectChange }: 
 
   return <section className="workspace-panel">
     <div className="panel-header"><div><span className="eyebrow">IN-WORLD CHRONOLOGY</span><h2>Timeline & Event Continuity</h2><p>Define what happened before what, independently from screenplay scene order. Unrelated events remain unordered until you connect them.</p></div><button className="secondary-button" onClick={() => void loadTimeline()}><RefreshCw size={14}/> Refresh</button></div>
+    <ProjectContextSummary project={projects.find(p => p.id === projectId)} onEdit={onEditContext}/>
     {projects.length === 0 ? <div className="empty-state">Create a project before defining its timeline.</div> : <>
       <div className="asset-toolbar">
         <label className="field-label">Project<select value={projectId} onChange={e => { setProjectId(e.target.value); onProjectChange?.(e.target.value); }}>{projects.map(project => <option key={project.id} value={project.id}>{project.name}</option>)}</select></label>

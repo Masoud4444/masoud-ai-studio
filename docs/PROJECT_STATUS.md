@@ -4,7 +4,7 @@ Last updated: 2026-12-01
 
 ## Current release snapshot — 2026-12-01
 
-- Active development branch: `implementation/bootstrap-001`. The Windows application code baseline is commit `fa592fa234988c2f005ae6757e646cca3abc3355`; later commits in this sequence only update documentation and CI configuration. The `main` branch remains untouched at `f8f8a6e56f9fdfbc029c9350d45baf7bf0751ac3`.
+- Active development branch: `implementation/bootstrap-001`. The branch has progressed beyond the original Windows baseline through the Project Context vertical slice and shared workspace integration. The `main` branch remains untouched at `f8f8a6e56f9fdfbc029c9350d45baf7bf0751ac3`.
 - Windows x64 preview installer: [successful GitHub Actions run 98](https://github.com/Masoud4444/masoud-ai-studio/actions/runs/46528180115), built from code commit `fa592fa234988c2f005ae6757e646cca3abc3355`. The packaged frontend, backend, migrations, isolated DOCX parser, restore utility and data-migration utility all passed their runner build/smoke steps.
 - Artifact: `Masoud-AI-Studio-Windows-x64`, 72,460,441 bytes; SHA-256 `9b5ad7f78520fe755833ef211e128cc5e6f93fb93c51e2c438202699d67c0620`; retained until 2026-12-30. The installer is unsigned and opens the UI in the system browser rather than a native Tauri window.
 - Targeted CI reruns on the updated branch passed: [Backup service regression](https://github.com/Masoud4444/masoud-ai-studio/actions/runs/46532914950), [Runtime diagnostics regression](https://github.com/Masoud4444/masoud-ai-studio/actions/runs/46532914993) and [Desktop security regression](https://github.com/Masoud4444/masoud-ai-studio/actions/runs/46532914908). These validate the corresponding focused suites; they are not a substitute for a fresh full-suite run.
@@ -28,15 +28,16 @@ This snapshot supersedes older dated notes below where they describe the install
 
 - Storyboard & Animatic v0.1: screenplay-evidence-linked shots, ordered shot metadata, reviewable image takes, ComfyUI image/video adapters, approved-take-only FFmpeg animatic rendering and OpenTimelineIO timeline interchange. Animatic output is stored in project assets and attached to the completed Task Manager record. v1 is silent/picture-only; audio and full editing remain staged.
 
-- FastAPI application, SQLAlchemy 2 models, SQLite baseline and Alembic migrations 0001–0020.
-- Project create/list/read/update/archive/restore API, optimistic version checks and duplicate-slug handling.
+- FastAPI application, SQLAlchemy 2 models, SQLite baseline and Alembic migrations 0001–0021.
+- Project create/list/read/update/archive/restore API, optimistic version checks, duplicate-slug handling, escaped server-side search and pagination.
+- First-class Project Context stored separately from generic metadata, schema-validated and updated under the same project version contract.
 - Content-addressed asset storage using SHA-256, streamed uploads, size limits, temporary staging, atomic placement, MIME sniffing, filename sanitization, project listing and detach.
 - AI Gateway provider registry, priority selection, OpenAI-compatible non-streaming completion, encrypted credentials and idempotent response storage (AES-256-GCM), SSRF-aware URL checks, DNS pinning, TLS verification, disabled redirects/proxies, sanitized errors, usage ledger and manually configured pricing history.
 - Central Task Manager: idempotent task creation, dependency gates, priority, bounded attempts, leases, retries, cancellation, expired lease recovery and append-only events.
 - Worker Supervisor: handler allowlist, lease heartbeat, bounded JSON results, sanitized handler errors and graceful shutdown. Disabled by default; when explicitly enabled, the app registers the local story and storyboard handlers. The cloud dispatcher is registered only when its endpoint and credentials are configured.
 - Production Orchestrator: code-defined `creative.preproduction` v1 workflow, persisted runs/steps, idempotent creation, approval gates, pause/resume/cancel.
 - Agent Manager: draft/enabled/disabled lifecycle, versioned config, provider/model checks, permissions/tool grants, approval requirements for write/execute grants, audit events and internal budget reservation ledger. A first text-only Agent Runtime is implemented at `POST /api/v1/agents/{agent_id}/run`, with explicit `ai.generate` permission, required model pricing, conservative pre-call budget reservation and Gateway idempotency.
-- Story Engine v0.1: project-linked story dossiers (format, genre, audience, premise, logline, synopsis, creative intent and lifecycle status), ordered scene outline records (slugline, summary, dramatic purpose, setting, beats and script body), optimistic version checks and immutable full-story snapshots after every mutation. Revision history is read-only.
+- Story Engine v0.1: project-linked story dossiers, ordered editable scene scripts, beats, act structure, optimistic version checks and immutable full-story revisions. Explicit outline/scene generation tasks capture a bounded Project Context + Canonical Bible snapshot; proposals remain review-only until approved.
 - Timeline & Event Continuity: story-scoped in-world events, explicit before/after constraints, cycle prevention and deterministic topological-layer analysis. Screenplay scene order is not treated as in-world chronology.
 - Story Prop Registry: canonical story-scoped props with ownership checks, lifecycle status, holder links and optimistic versioning; continuity facts resolve registered prop IDs.
 - Research Vault v0.2: source records, reusable project-source links, asset references, metadata-only URL records, bounded local PDF/DOCX extraction in a timed subprocess, exact evidence excerpts with page/paragraph locators, SHA-256 evidence deduplication, project claims, supporting/contradicting/contextualizing relationships, review gates, append-only provenance events and project-scoped full-text search across source metadata, evidence and claims. No migration required for search.
@@ -44,14 +45,15 @@ This snapshot supersedes older dated notes below where they describe the install
 ## Implemented frontend
 
 - React + TypeScript + Vite responsive studio shell.
-- Overview and Projects: listing, search, project creation and backend health feedback.
-- Production room: create/list preproduction runs, inspect step state and approval gates, pause/resume/cancel controls.
+- Overview and Projects: listing, server-backed search/pagination, project creation, archive and restore.
+- Project details: structured Project Context editor with optimistic concurrency and explicit local-only handling.
+- Production room: create/list preproduction runs, inspect step state and approval gates, pause/resume/cancel controls; shared Project Context summary and edit path.
 - AI agents: create draft profiles, view registry, enable/disable where provider/model requirements permit.
-- Assets: project selection, upload, list and detach. Detach does not delete the shared content-addressed blob.
-- Research Vault workspace: register sources, browse project-linked sources, capture exact evidence excerpts/locators, create project claims, link evidence as support/contradiction/context, accept/reject claims only when the required evidence relation exists, and search source metadata, excerpts, locators and claims with optional project scope. Existing project assets can be attached to source records, and the API verifies the asset is linked to the selected project. HTTP-level integration tests cover source creation, evidence capture, claim acceptance and safe refusal to detach referenced sources.
-- Story Engine workspace: create project stories, add/remove ordered scenes, change lifecycle status and inspect immutable revision history.
-- Characters & Worlds: character/world profiles, relationships, locations, world rules, scene links, continuity facts/issues and registered prop management.
-- Timeline workspace: in-world event creation, scene references, explicit chronology relations and partial-order analysis.
+- Assets: project selection, upload, list and detach. Detach does not delete the shared content-addressed blob; shared Project Context summary and edit path.
+- Research Vault workspace: register sources, browse project-linked sources, capture exact evidence excerpts/locators, create project claims, link evidence as support/contradiction/context, accept/reject claims only when the required evidence relation exists, and search source metadata, excerpts, locators and claims with optional project scope. Existing project assets can be attached to source records with project-scope validation. Shared Project Context summary/edit path is available; HTTP integration tests cover source/evidence/claim flows and safe refusal to detach referenced sources.
+- Story Engine workspace: create project stories, edit/reorder/add/remove scenes, review immutable revisions and request AI outline/scene proposals. Explicit generation requests include a bounded Project Context snapshot and Canonical Bible; proposals require human approval. Shared context is visible and editable.
+- Characters & Worlds: character/world profiles, relationships, locations, world rules, scene links, continuity facts/issues and registered prop management; shared Project Context summary/edit path.
+- Timeline workspace: in-world event creation, scene references, explicit chronology relations and partial-order analysis; shared Project Context summary/edit path.
 - Video & Audio, Compliance and Settings remain staged modules.
 - Windows setup/start scripts and frontend guide are present under `scripts/` and `docs/FRONTEND.md`. The setup script checks Python 3.11+/Node.js 20+, installs dependencies, builds the frontend, then applies migrations.
 
@@ -89,8 +91,8 @@ This snapshot supersedes older dated notes below where they describe the install
 ## Not implemented yet
 
 - Native Tauri desktop window, Android companion and hardened Web/PWA. A self-contained Windows x64 installer now exists, but it opens the local studio in the default browser rather than a native app window.
-- Multimodal Research Vault intake, safe document parsing, OCR/transcription, source credibility scoring, semantic search and AI-assisted evidence extraction. The manual source/evidence/claim foundation is implemented.
-- Story Engine expansion: full script editor, dialogue, beat/act structures, scene reorder and richer scene editing, character/world links, Character Bible, World Bible, continuity and universe/series/season/episode management. The dossier, ordered scene outline and immutable revision foundation are implemented.
+- OCR/transcription, source credibility scoring and semantic/embedding search remain outstanding. Bounded PDF/DOCX extraction, metadata-only URL records, source/evidence/claim provenance and project-scoped full-text search are implemented.
+- Universe/series/season/episode hierarchy, cross-story canon and franchise-level continuity remain outstanding. Story dossiers, scene scripts, beat/act structures, scene ordering, Character/World Bible, continuity, timeline, props and storyboard/animatic foundations are implemented.
 - Visual Style Engine, character model sheets and full cinematography controls remain outstanding. The current storyboard workspace, reviewed image takes and silent approved-take Animatic v0.1 are implemented.
 - Local ComfyUI-based storyboard image/video adapters are implemented as optional worker integrations; broader image/video/audio generation, subtitles, non-destructive editing and VFX/compositing remain outstanding.
 - Human Value, Creative Identity, Originality, YouTube compliance and Creator Growth intelligence modules.
@@ -99,12 +101,12 @@ This snapshot supersedes older dated notes below where they describe the install
 
 ## Next implementation sequence
 
-1. Install the current Windows x64 preview on the target PC; verify first launch, DPAPI key persistence, migrations through 0020, backend health, tray exit/reopen and browser workflows. Record and fix any local runtime issues.
-2. Expand Research Vault extraction with OCR/transcription behind explicit local processing controls, stronger OS-level parser sandboxing and richer provenance. Do not add background URL fetching until an SSRF-safe fetch subsystem exists.
-3. Add end-to-end integration tests for project, asset, Research Vault, Story/Character/World, Timeline, production and Agent screens.
-4. Complete local-deployment acceptance: verify backup/restore and data relocation on the target PC, then continue configuration validation, safe telemetry and startup/shutdown hardening.
-5. Implement hard worker execution isolation and multi-worker-safe claims before registering creative handlers; then extend Agent Runtime/Tool Broker with explicit permission checks, approval enforcement, budget reconciliation and sandboxing.
-6. Expand Story Engine into script/beat/dialogue editing and series hierarchy; then implement Character/World continuity, Visual/Cinematography, production media tools, QA/compliance, export and companion clients.
+1. Expand Research Vault with OCR/transcription behind explicit local processing controls, stronger OS-level parser sandboxing, source credibility scoring and semantic search. Do not add background URL fetching until an SSRF-safe fetch subsystem exists.
+2. Add end-to-end integration tests across project context, assets, Research Vault, Story/Character/World, Timeline, production and Agent workflows.
+3. Implement universe/series/season/episode hierarchy and cross-story canon/continuity; then add the Visual Style Engine and character model-sheet workflow.
+4. Implement hard worker execution isolation and multi-worker-safe claims before expanding creative handlers; then extend Agent Runtime/Tool Broker with explicit permission checks, approval enforcement, budget reconciliation and sandboxing.
+5. Expand production media tools, QA/compliance, export/publishing and companion clients.
+6. In parallel, perform the target-PC acceptance of the Windows installer, DPAPI persistence, backup/restore and data relocation. These physical-device checks are recorded as local acceptance tasks and do not block runner-testable product work.
 
 ## Status vocabulary
 

@@ -1,7 +1,8 @@
 import {useEffect,useState} from "react";
 import type {FormEvent} from "react";
 import {BookOpen,Globe2,Link2,Plus,RefreshCw,ShieldCheck,Users} from "lucide-react";
-type Project={id:string;name:string};
+import { ProjectContextSummary, type ProjectSummary } from "./ProjectContextSummary";
+type Project=ProjectSummary;
 type Story={id:string;title:string;version:number;scenes:Array<{id:string;title:string;position:number}>};
 type Character={id:string;name:string;role:string;age:string|null;backstory:string|null;goals:string|null;conflict:string|null;arc:string|null;appearance:Record<string,unknown>;psychology:Record<string,unknown>;version:number};
 type Location={id:string;name:string;location_type:string;description:string|null;geography:Record<string,unknown>;culture:Record<string,unknown>;version:number};
@@ -11,7 +12,7 @@ type Issue={id:string;code:string;severity:string;status:string;title:string;des
 type Bible={characters:Character[];locations:Location[];rules:Array<{id:string;category:string;statement:string;rationale:string|null}>;relationships:Array<{id:string;source_id:string;target_id:string;kind:string;description:string|null}>;scene_characters:Array<{scene_id:string;character_id:string;presence_type:string}>;scene_locations:Array<{scene_id:string;location_id:string}>;revisions:Array<{version:number;change_note:string|null;created_at:string}>};
 async function api<T>(url:string,init?:RequestInit):Promise<T>{const r=await fetch(url,init);const d=await r.json().catch(()=>null);if(!r.ok)throw new Error(typeof d?.detail==="object"?(d.detail.code??"Request failed"):String(d?.detail??"Request failed"));return d as T;}
 const jsonObject=(s:string)=>{const v=JSON.parse(s);if(!v||typeof v!=="object"||Array.isArray(v))throw new Error("Enter a valid JSON object");return v as Record<string,unknown>;};
-export function CharacterWorldPanel({projects,selectedProjectId,onProjectChange}:{projects:Project[];selectedProjectId?:string;onProjectChange?:(id:string)=>void}){
+export function CharacterWorldPanel({projects,selectedProjectId,onProjectChange,onEditContext}:{projects:Project[];selectedProjectId?:string;onProjectChange?:(id:string)=>void;onEditContext?:()=>void}){
  const [projectId,setProjectId]=useState(selectedProjectId??projects[0]?.id??""),[stories,setStories]=useState<Story[]>([]),[storyId,setStoryId]=useState(""),[story,setStory]=useState<Story|null>(null),[bible,setBible]=useState<Bible|null>(null);
  const [name,setName]=useState(""),[role,setRole]=useState("protagonist"),[age,setAge]=useState(""),[backstory,setBackstory]=useState(""),[goals,setGoals]=useState(""),[conflict,setConflict]=useState(""),[arc,setArc]=useState(""),[appearance,setAppearance]=useState("{}"),[psychology,setPsychology]=useState("{}");
  const [place,setPlace]=useState(""),[placeType,setPlaceType]=useState("place"),[placeDescription,setPlaceDescription]=useState(""),[geography,setGeography]=useState("{}"),[culture,setCulture]=useState("{}");
@@ -41,6 +42,7 @@ export function CharacterWorldPanel({projects,selectedProjectId,onProjectChange}
  const charName=(id:string)=>bible?.characters.find(x=>x.id===id)?.name??"Unknown character";
  const locName=(id:string)=>bible?.locations.find(x=>x.id===id)?.name??"Unknown location";
  return <section className="workspace-panel"><div className="panel-header"><div><span className="eyebrow">CANONICAL STORY REFERENCE</span><h2>Character & World Bible</h2><p>Build consistent character dossiers and world rules, connect them to scenes and preserve every revision.</p></div><button className="secondary-button" onClick={()=>void loadBible()}><RefreshCw size={14}/> Refresh</button></div>
+ <ProjectContextSummary project={projects.find(p=>p.id===projectId)} onEdit={onEditContext}/>
  {projects.length===0?<div className="empty-state">Create a project before building its story Bible.</div>:<><div className="asset-toolbar"><label className="field-label">Project<select value={projectId} onChange={e=>{setProjectId(e.target.value);onProjectChange?.(e.target.value);}}>{projects.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label><label className="field-label">Story<select value={storyId} onChange={e=>setStoryId(e.target.value)}><option value="">Select a story</option>{stories.map(s=><option key={s.id} value={s.id}>{s.title} · v{s.version}</option>)}</select></label></div>
  {error&&<div className="connection-banner">{error}</div>}{notice&&<div className="notice">{notice}</div>}
  {!storyId?<div className="empty-state"><BookOpen size={22}/><b>Select a story</b><span>Create one in Story Engine before defining characters and world rules.</span></div>:loading?<div className="empty-state">Loading canonical references…</div>:bible&&<><div className="story-meta-grid"><div><small>CHARACTERS</small><b>{bible.characters.length}</b></div><div><small>RELATIONSHIPS</small><b>{bible.relationships.length}</b></div><div><small>LOCATIONS</small><b>{bible.locations.length}</b></div><div><small>WORLD RULES</small><b>{bible.rules.length}</b></div></div>

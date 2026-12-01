@@ -1,4 +1,5 @@
 import json
+from types import SimpleNamespace
 
 from backend.app import story_generation
 
@@ -233,6 +234,7 @@ def test_outline_prompt_uses_canonical_bible_as_binding_context():
         "story": {
             "story_id": "story-1",
             "title": "The Signal",
+            "project_context": {"objective": "Protect human dignity", "constraints": ["Do not rewrite canon"]},
             "canonical_bible": {
                 "characters": [{"id": "c1", "name": "Mara", "goals": "Protect the archive"}],
                 "relationships": [{"source_id": "c1", "target_id": "c2", "kind": "siblings"}],
@@ -244,8 +246,12 @@ def test_outline_prompt_uses_canonical_bible_as_binding_context():
     })
     system = messages[0]["content"].lower()
     user = messages[1]["content"]
+    assert "project context" in system
     assert "canonical bible" in system
     assert "binding constraints" in system
+    assert "PROJECT CONTEXT" in user
+    assert "Protect human dignity" in user
+    assert "Do not rewrite canon" in user
     assert "Mara" in user
     assert "left hand bandaged" in user
     assert "No signal crosses the valley after dusk" in user
@@ -291,8 +297,12 @@ def test_scene_generation_prompt_binds_story_and_canon():
         }},
         "brief": "Keep the choice morally difficult.", "scene_count": 3,
     })
+    assert "project context" in messages[0]["content"].lower()
     assert "binding" in messages[0]["content"]
     assert "REQUESTED SCENE COUNT: 3" in messages[1]["content"]
+    assert "PROJECT CONTEXT" in messages[1]["content"]
+    assert "Keep the story grounded" in messages[1]["content"]
+    assert "No new canon" in messages[1]["content"]
     assert "Mara" in messages[1]["content"]
 
 
@@ -335,3 +345,18 @@ def test_scene_generation_handler_returns_review_only_canonical_proposal(monkeyp
     assert result["canonical_story_modified"] is False
     assert result["usage"]["total_tokens"] == 40
     assert result["proposal"]["scenes"][0]["emotional_turn"] == "Fear becomes responsibility."
+
+
+def test_project_context_snapshot_is_validated_and_bounded():
+    project = SimpleNamespace(context_json=json.dumps({
+        "objective": "Tell a grounded story",
+        "constraints": ["Preserve the canonical cast"],
+        "success_criteria": ["Clear emotional arc"],
+    }))
+    snapshot = story_generation._project_context_snapshot(project)
+    assert snapshot["objective"] == "Tell a grounded story"
+    assert snapshot["constraints"] == ["Preserve the canonical cast"]
+    assert snapshot["success_criteria"] == ["Clear emotional arc"]
+
+    legacy_project = SimpleNamespace()
+    assert story_generation._project_context_snapshot(legacy_project)["objective"] == ""

@@ -156,7 +156,7 @@ export function ProjectsPanel({ onOpen, onChanged }: { onOpen: (id: string) => v
   </section>;
 }
 
-export function ProjectDetailsPanel({ projectId, onBack, onArchived }: { projectId: string; onBack: () => void; onArchived: () => void }) {
+export function ProjectDetailsPanel({ projectId, onBack, onChanged, onArchived }: { projectId: string; onBack: () => void; onChanged: () => void; onArchived: () => void }) {
   const [project, setProject] = useState<Project | null>(null);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -225,6 +225,7 @@ export function ProjectDetailsPanel({ projectId, onBack, onArchived }: { project
       setConstraintsText(savedContext.constraints.join("\n"));
       setSuccessCriteriaText(savedContext.success_criteria.join("\n"));
       setNotice("Project identity and shared context saved.");
+      onChanged();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not save project");
       if (e instanceof Error && e.message.includes("version_conflict")) void load();
@@ -285,7 +286,7 @@ export function ProjectDetailsPanel({ projectId, onBack, onArchived }: { project
           {!contextListsValid && <div className="connection-banner">Each list supports at most 20 lines, with no line longer than 500 characters.</div>}
         </div>
 
-        <div className="project-detail-guidance"><ShieldCheck size={16}/><span>Saving uses optimistic version checks. Context is stored with the project; AI generation does not receive it unless a later action explicitly includes it.</span></div>
+        <div className="project-detail-guidance"><ShieldCheck size={16}/><span>Saving uses optimistic version checks. Context remains local until you explicitly request AI outline or scene generation; those requests include a versioned project-context snapshot.</span></div>
         <div className="project-detail-actions"><button className="primary-button" disabled={saving || project.status !== "active" || !name.trim() || !contextListsValid}><Save size={15}/>{saving ? "Saving…" : "Save project & context"}</button>{project.status === "active" && <button type="button" className="danger-button" disabled={saving} onClick={() => void archive()}><Archive size={14}/> Archive project</button>}</div>
       </form>
     </> : <div className="empty-state">Project not found.</div>}

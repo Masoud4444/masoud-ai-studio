@@ -3,6 +3,7 @@ import { AgentsPanel, AssetsPanel, ComingSoonPanel, ExecutionPanel, SettingsPane
 import { CharacterWorldPanel } from "./CharacterWorldPanel";
 import { TimelinePanel } from "./TimelinePanel";
 import { ProjectDetailsPanel, ProjectsPanel } from "./ProjectsPanel";
+import type { ProjectContext } from "./ProjectContextSummary";
 import {
   Activity, ArrowUpRight, AudioLines, BookOpen, Check, ChevronDown, Clock,
   CircleHelp, Clapperboard, Command, Cpu, FolderKanban, Gauge, Image, Layers3,
@@ -11,7 +12,7 @@ import {
 
 type Project = {
   id: string; slug: string; name: string; description: string | null;
-  project_type: string; status: string; version: number; created_at: string;
+  project_type: string; status: string; version: number; created_at: string; context: ProjectContext;
 };
 type ProjectPage = { items: Project[]; total: number; limit: number; offset: number };
 
@@ -165,14 +166,14 @@ function App() {
 
           </>}
           {active === "Projects" && <ProjectsPanel onChanged={() => void loadProjects()} onOpen={id => { setSelectedProjectId(id); setActive("Project details"); }}/>} 
-          {active === "Project details" && selectedProjectId && <ProjectDetailsPanel projectId={selectedProjectId} onBack={() => setActive("Projects")} onArchived={() => { setActive("Projects"); void loadProjects(); }}/>} 
-          {active === "Production room" && <ProductionPanel projects={projects} selectedProjectId={selectedProjectId} onProjectChange={setSelectedProjectId}/>}
+          {active === "Project details" && selectedProjectId && <ProjectDetailsPanel projectId={selectedProjectId} onBack={() => setActive("Projects")} onChanged={() => void loadProjects()} onArchived={() => { setActive("Projects"); void loadProjects(); }}/>} 
+          {active === "Production room" && <ProductionPanel projects={projects} selectedProjectId={selectedProjectId} onProjectChange={setSelectedProjectId} onEditContext={() => setActive("Project details")}/>}
           {active === "AI agents" && <AgentsPanel/>}
-          {active === "Assets" && <AssetsPanel projects={projects} selectedProjectId={selectedProjectId} onProjectChange={setSelectedProjectId}/>}
-          {active === "Research vault" && <ResearchPanel projects={projects} selectedProjectId={selectedProjectId} onProjectChange={setSelectedProjectId}/>}
-          {active === "Story engine" && <StoryPanel projects={projects} selectedProjectId={selectedProjectId} onProjectChange={setSelectedProjectId}/>}
-          {active === "Characters & worlds" && <CharacterWorldPanel projects={projects} selectedProjectId={selectedProjectId} onProjectChange={setSelectedProjectId}/>}
-          {active === "Timeline" && <TimelinePanel projects={projects} selectedProjectId={selectedProjectId} onProjectChange={setSelectedProjectId}/>}
+          {active === "Assets" && <AssetsPanel projects={projects} selectedProjectId={selectedProjectId} onProjectChange={setSelectedProjectId} onEditContext={() => setActive("Project details")}/>}
+          {active === "Research vault" && <ResearchPanel projects={projects} selectedProjectId={selectedProjectId} onProjectChange={setSelectedProjectId} onEditContext={() => setActive("Project details")}/>}
+          {active === "Story engine" && <StoryPanel projects={projects} selectedProjectId={selectedProjectId} onProjectChange={setSelectedProjectId} onEditContext={() => setActive("Project details")}/>}
+          {active === "Characters & worlds" && <CharacterWorldPanel projects={projects} selectedProjectId={selectedProjectId} onProjectChange={setSelectedProjectId} onEditContext={() => setActive("Project details")}/>}
+          {active === "Timeline" && <TimelinePanel projects={projects} selectedProjectId={selectedProjectId} onProjectChange={setSelectedProjectId} onEditContext={() => setActive("Project details")}/>}
           {active === "Video & audio" && <ComingSoonPanel title="Video & audio" description="Media generation, audio, subtitles, editing and compositing will be integrated incrementally through the production pipeline."/>}
           {active === "Compliance" && <ComingSoonPanel title="Compliance" description="Originality, rights, platform policy and publishing-readiness checks will be added as a dedicated review layer."/>}
           {active === "Execution center" && <ExecutionPanel/>}

@@ -39,7 +39,7 @@ A public-code, private-by-design, local-first AI creative production studio for 
 
 ### Frontend
 - React, TypeScript, Vite and responsive dark studio shell.
-- Overview, paginated Projects library, editable Project Context, Production, AI Agents and Assets workspaces.
+- Overview, paginated Projects library, editable Project Context with shared summaries across project workspaces, Production, AI Agents and Assets.
 - Research Vault workspace with source/evidence/claim management, search and document extraction.
 - Story Engine workspace for story dossiers, scenes and revision history.
 - Storyboard workspace for screenplay-linked shots, reviewed image takes and FFmpeg-based animatic rendering with OpenTimelineIO interchange.

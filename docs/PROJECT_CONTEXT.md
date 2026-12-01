@@ -18,6 +18,12 @@ Project Context is the shared, project-level creative brief for the local Studio
 - Success criteria: up to 20 reviewable outcomes, each up to 500 characters.
 - Reference notes: human-authored notes. URLs remain metadata; the application does not fetch them.
 
+## Workspace integration
+
+- A compact context summary with a direct edit path is shown in Production, Assets, Research Vault, Story Engine, Characters & Worlds and Timeline.
+- Project selection is owned by the Studio shell and passed into each project-scoped workspace; saving the context refreshes the shared project record so these summaries stay in sync.
+- Story outline and scene generation capture the current validated context when the user explicitly submits the AI request. The task snapshot is immutable and the generated content remains review-only until approval.
+
 ## Persistence and API
 
 - Stored in the dedicated `projects.context_json` column. Alembic revision `0021_project_context` adds it conditionally: the `0001` adoption baseline creates core tables from current metadata on fresh databases, while previously stamped databases need the additive column operation.
@@ -30,7 +36,8 @@ Project Context is the shared, project-level creative brief for the local Studio
 
 - Context is stored in the local Studio database.
 - Saving context does not invoke the AI Gateway, fetch URLs, or transmit project information to a provider.
-- A later AI action must explicitly select the context it needs and pass it through its own reviewable prompt/provenance path.
+- When the user explicitly requests Story Engine outline or scene generation, the task captures a bounded, immutable Project Context snapshot and passes it through the AI Gateway prompt. The resulting output remains a review-only proposal until the user approves it.
+- Other AI actions must explicitly select the context they need and pass it through their own reviewable prompt/provenance path.
 - Authentication/authorization is still not implemented; keep the service bound to loopback as documented in the main security guidance.
 
 ## Verification

@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from .ai_gateway import generate_chat_completion
 from .gateway_schemas import ChatCompletionRequest
 from .models import Project, Story, StoryScene, StudioTask
+from .schemas import ProjectContext
 from .story_schemas import (StoryOutlineTaskCreate, StoryOutlineProposal, StoryOutlineApply,
     StorySceneGenerationTaskCreate, StorySceneGenerationProposal, StorySceneGenerationApply)
 from .story_engine import apply_outline_proposal
@@ -29,6 +30,14 @@ def _decode_json_field(value: Any) -> Any:
     except (TypeError, ValueError):
         # Preserve legacy free-form values rather than silently dropping canon.
         return value
+
+
+
+def _project_context_snapshot(project: Project) -> dict[str, Any]:
+    """Return a validated, bounded project context for an explicitly requested AI task."""
+    raw = getattr(project, "context_json", "{}")
+    context = json.loads(raw or "{}") if isinstance(raw, str) else raw
+    return ProjectContext.model_validate(context or {}).model_dump()
 
 
 def create_story_outline_task(
@@ -114,6 +123,7 @@ def create_story_outline_task(
     snapshot = {
         "story_id": story.id,
         "canonical_bible": bible_context,
+        "project_context": _project_context_snapshot(project),
         "story_version": story.version,
         "project_id": story.project_id,
         "title": story.title,
@@ -157,7 +167,10 @@ def _build_messages(payload: dict[str, Any]) -> list[dict[str, str]]:
             "content": (
                 "You are a senior story editor and dramaturg working inside a professional creative studio. "
                 "Develop a coherent, original, human-relevant story outline. Preserve the supplied premise and "
-                "creative intent and canonical Bible. Treat character psychology, backstory, goals, "
+                "creative intent and canonical Bible. Treat project context as shared creative guidance, "
+                "including its objective, audience, tone, visual direction, constraints and success criteria. "
+                "Respect project constraints unless they conflict with established canon; flag conflicts. "
+                "Treat character psychology, backstory, goals, "
                 "relationships, world rules, locations, props and active continuity facts as binding constraints. "
                 "Do not silently rename, contradict, merge or invent canonical characters, places, objects or rules. "
                 "If the brief requires a deliberate canon change, flag it in the synopsis rather than silently "
@@ -175,6 +188,7 @@ def _build_messages(payload: dict[str, Any]) -> list[dict[str, str]]:
             "content": (
                 "Develop an outline from this story dossier and creative brief. This is a proposal only; "
                 "do not assume it is approved or modify canonical story records.\n\n"
+                f"PROJECT CONTEXT:\n{json.dumps(story.get('project_context', {}), ensure_ascii=False)}\n\n"
                 f"STORY DOSSIER AND CANONICAL BIBLE:\n{story!r}\n\nCREATIVE BRIEF:\n{payload.get('brief', '')}\n\n"
                 "When no canonical entries exist, create new characters and locations only when useful. "
                 "For each scene, use existing character/location identities where applicable and avoid "
@@ -362,6 +376,7 @@ def create_story_scene_generation_task(
     snapshot = {
         "story_id": story.id, "project_id": story.project_id, "story_version": story.version,
         "title": story.title, "format": story.format, "genre": story.genre,
+        "project_context": _project_context_snapshot(project),
         "target_audience": story.target_audience, "premise": story.premise,
         "logline": story.logline, "synopsis": story.synopsis,
         "creative_intent": story.creative_intent, "central_question": story.central_question,
@@ -407,7 +422,8 @@ def _build_scene_generation_messages(payload: dict[str, Any]) -> list[dict[str, 
     return [
         {"role": "system", "content": (
             "You are a senior screenwriter and story editor. Generate a precise sequence of dramatic scenes "
-            "that advances the supplied story rather than replacing it. Canonical characters, locations, world "
+            "that advances the supplied story rather than replacing it. Project context guides objective, audience, "
+            "tone, visual direction and constraints. Canonical characters, locations, world "
             "rules and active continuity facts are binding. Use only the supplied character and location IDs; "
             "never invent IDs. Do not silently create new canon. Each scene must have a clear dramatic purpose, "
             "specific conflict, meaningful emotional turn, playable beats and continuity-aware transitions. "
@@ -417,6 +433,7 @@ def _build_scene_generation_messages(payload: dict[str, Any]) -> list[dict[str, 
             "The number of scenes must exactly match the requested count."
         )},
         {"role": "user", "content": (
+            f"PROJECT CONTEXT:\n{json.dumps(story.get('project_context', {}), ensure_ascii=False)}\n\n"
             f"STORY AND CANONICAL CONTEXT:\n{json.dumps(story, ensure_ascii=False)}\n\n"
             f"REQUESTED SCENE COUNT: {payload.get('scene_count')}\n"
             f"CREATIVE BRIEF: {payload.get('brief', '')}\n"
