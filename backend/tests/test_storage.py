@@ -63,3 +63,30 @@ def test_empty_upload_rejected(client):
     response = client.post(f"/api/v1/projects/{project_id}/assets",
                            files={"file": ("empty.bin", b"", "application/octet-stream")})
     assert response.status_code == 400
+
+def test_project_asset_preview_and_download_use_asset_identity(client):
+    project_id = create_project(client)
+    content = b"\x89PNG\r\n\x1a\n" + b"preview-image"
+    uploaded = client.post(
+        f"/api/v1/projects/{project_id}/assets",
+        files={"file": ("preview.png", content, "image/png")},
+    )
+    assert uploaded.status_code == 201
+    listed = client.get(f"/api/v1/projects/{project_id}/assets").json()[0]
+
+    assert listed["id"] == uploaded.json()["id"]
+    assert listed["asset_id"] == uploaded.json()["asset_id"]
+    preview = client.get(
+        f"/api/v1/projects/{project_id}/assets/{listed['asset_id']}/file?preview=true"
+    )
+    assert preview.status_code == 200
+    assert preview.content == content
+    assert preview.headers["content-type"].startswith("image/png")
+    assert preview.headers["content-disposition"].startswith("inline")
+
+    download = client.get(
+        f"/api/v1/projects/{project_id}/assets/{listed['asset_id']}/file"
+    )
+    assert download.status_code == 200
+    assert download.content == content
+    assert download.headers["content-disposition"].startswith("attachment")
