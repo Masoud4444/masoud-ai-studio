@@ -32,8 +32,9 @@ export function AgentsPanel(){
 export function AssetsPanel({projects,selectedProjectId,onProjectChange,onEditContext}:{projects:Project[];selectedProjectId?:string;onProjectChange?:(id:string)=>void;onEditContext?:()=>void}){
  const [projectId,setProjectId]=useState(selectedProjectId??projects[0]?.id??""),[assets,setAssets]=useState<Asset[]>([]),[loading,setLoading]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
  useEffect(()=>{if(selectedProjectId!==undefined&&selectedProjectId!==projectId)setProjectId(selectedProjectId);else if(!projectId&&projects.length)setProjectId(projects[0].id);},[selectedProjectId,projects,projectId]);
- async function load(id=projectId){if(!id){setAssets([]);return;}setLoading(true);try{setAssets(await api<Asset[]>(`/api/v1/projects/${id}/assets`));setError("");}catch(e){setError(e instanceof Error?e.message:"Could not load assets");}finally{setLoading(false);}}
- useEffect(()=>{void load(projectId);},[projectId]);
+ useEffect(()=>{setSearchResults(null);setSearchText("");setEvidenceBySource({});setExpanded("");setSelectedClaim("");setAssessmentDrafts({});},[projectId]);
+ async function load(id=projectId,isActive:()=>boolean=()=>true){if(!id){if(isActive())setAssets([]);return;}if(isActive())setLoading(true);try{const result=await api<Asset[]>(`/api/v1/projects/${id}/assets`);if(isActive()){setAssets(result);setError("");}}catch(e){if(isActive())setError(e instanceof Error?e.message:"Could not load assets");}finally{if(isActive())setLoading(false);}}
+ useEffect(()=>{let active=true;void load(projectId,()=>active);return()=>{active=false;};},[projectId]);
 
  async function upload(e:FormEvent<HTMLFormElement>){e.preventDefault();const form=e.currentTarget;const file=(form.elements.namedItem("asset") as HTMLInputElement).files?.[0];if(!file||!projectId)return;const data=new FormData();data.append("file",file);setBusy(true);try{await api(`/api/v1/projects/${projectId}/assets`,{method:"POST",body:data});form.reset();setNotice("Asset uploaded and attached to project.");await load();}catch(e){setError(e instanceof Error?e.message:"Upload failed");}finally{setBusy(false);}}
  async function detach(linkId:string){if(!projectId)return;setBusy(true);try{await api(`/api/v1/projects/${projectId}/assets/${linkId}`,{method:"DELETE"});await load();}catch(e){setError(e instanceof Error?e.message:"Could not detach asset");}finally{setBusy(false);}}
@@ -105,16 +106,17 @@ export function ResearchPanel({projects,selectedProjectId,onProjectChange,onEdit
   }
  }
 
- async function load(){
-  setLoading(true);setError("");
+ async function load(id=projectId,isActive:()=>boolean=()=>true){
+  if(isActive()){setLoading(true);setError("");}
   try{
-   const sourceQuery=projectId?"?limit=100&project_id="+encodeURIComponent(projectId):"?limit=100";
+   const sourceQuery=id?"?limit=100&project_id="+encodeURIComponent(id):"?limit=100";
    const sourcePage=await api<{items:ResearchSource[]}>("/api/v1/research/sources"+sourceQuery);
-   const claimPage=projectId?await api<{items:ResearchClaim[]}>("/api/v1/research/claims?project_id="+encodeURIComponent(projectId)+"&limit=100"):{items:[] as ResearchClaim[]};
+   const claimPage=id?await api<{items:ResearchClaim[]}>("/api/v1/research/claims?project_id="+encodeURIComponent(id)+"&limit=100"):{items:[] as ResearchClaim[]};
+   if(!isActive())return;
    setSources(sourcePage.items??[]);setClaims(claimPage.items??[]);
    if(selectedClaim&&!claimPage.items.some(c=>c.id===selectedClaim))setSelectedClaim("");
-  }catch(e){setError(e instanceof Error?e.message:"Could not load Research Vault");}
-  finally{setLoading(false);}
+  }catch(e){if(isActive())setError(e instanceof Error?e.message:"Could not load Research Vault");}
+  finally{if(isActive())setLoading(false);}
  }
  useEffect(()=>{if(selectedProjectId!==undefined&&selectedProjectId!==projectId)setProjectId(selectedProjectId);else if(!projectId&&projects.length)setProjectId(projects[0].id);},[selectedProjectId,projects,projectId]);
  useEffect(()=>{
@@ -124,7 +126,7 @@ export function ResearchPanel({projects,selectedProjectId,onProjectChange,onEdit
   api<Asset[]>("/api/v1/projects/"+projectId+"/assets").then(items=>{if(active)setAvailableAssets(items??[]);}).catch(()=>{if(active)setAvailableAssets([]);});
   return ()=>{active=false;};
  },[projectId]);
- useEffect(()=>{void load();},[projectId]);
+ useEffect(()=>{let active=true;void load(projectId,()=>active);return()=>{active=false;};},[projectId]);
 
  async function searchVault(e:FormEvent){
   e.preventDefault();if(searchText.trim().length<2)return;
@@ -328,10 +330,10 @@ type StoryScene={id:string;position:number;title:string;slugline:string|null;sum
 type OutlineProposal={logline:string;synopsis:string;central_question:string;human_value:string;act_structure:Array<{act:string;purpose:string;turning_point:string}>;scenes:Array<{title:string;slugline:string|null;summary:string;dramatic_purpose:string|null;beats:string[]}>};
 export function StoryPanel({projects,selectedProjectId,onProjectChange,onEditContext}:{projects:Project[];selectedProjectId?:string;onProjectChange?:(id:string)=>void;onEditContext?:()=>void}){
  const [projectId,setProjectId]=useState(selectedProjectId??projects[0]?.id??""),[stories,setStories]=useState<StoryRecord[]>([]),[selected,setSelected]=useState<StoryRecord|null>(null),[title,setTitle]=useState(""),[format,setFormat]=useState("short_film"),[logline,setLogline]=useState(""),[premise,setPremise]=useState(""),[sceneTitle,setSceneTitle]=useState(""),[sceneSummary,setSceneSummary]=useState(""),[outlineModel,setOutlineModel]=useState(""),[outlineBrief,setOutlineBrief]=useState(""),[outlineTaskId,setOutlineTaskId]=useState(""),[outlineProposal,setOutlineProposal]=useState<{task_id:string;proposal:OutlineProposal}|null>(null),[sceneGenBrief,setSceneGenBrief]=useState(""),[sceneGenCount,setSceneGenCount]=useState(6),[sceneGenTaskId,setSceneGenTaskId]=useState(""),[sceneGenProposal,setSceneGenProposal]=useState<{task_id:string;proposal:{scenes:Array<{title:string;slugline:string|null;summary:string;dramatic_purpose:string;location_id:string|null;time_of_day:string|null;character_ids:string[];conflict:string;emotional_turn:string;beats:string[];continuity_notes:string}>}}|null>(null),[editing,setEditing]=useState<StoryScene|null>(null),[sceneDraft,setSceneDraft]=useState({title:"",slugline:"",summary:"",dramatic_purpose:"",location:"",time_of_day:"",beats:"",body:""}),[loading,setLoading]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
- async function load(id=projectId){if(!id){setStories([]);setSelected(null);return;}setLoading(true);try{const d=await api<{items:StoryRecord[]}>("/api/v1/stories?project_id="+id+"&limit=100");setStories(d.items??[]);if(selected){const fresh=(d.items??[]).find(x=>x.id===selected.id);setSelected(fresh??null);}setError("");}catch(e){setError(e instanceof Error?e.message:"Could not load stories");}finally{setLoading(false);}}
+ async function load(id=projectId,isActive:()=>boolean=()=>true){if(!id){if(isActive()){setStories([]);setSelected(null);}return;}if(isActive())setLoading(true);try{const d=await api<{items:StoryRecord[]}>("/api/v1/stories?project_id="+id+"&limit=100");if(!isActive())return;setStories(d.items??[]);if(selected){const fresh=(d.items??[]).find(x=>x.id===selected.id);setSelected(fresh??null);}setError("");}catch(e){if(isActive())setError(e instanceof Error?e.message:"Could not load stories");}finally{if(isActive())setLoading(false);}}
  useEffect(()=>{if(selectedProjectId!==undefined&&selectedProjectId!==projectId)setProjectId(selectedProjectId);else if(!projectId&&projects.length)setProjectId(projects[0].id);},[selectedProjectId,projects,projectId]);
   useEffect(()=>{setSelected(null);setEditing(null);setOutlineTaskId("");setOutlineProposal(null);setSceneGenTaskId("");setSceneGenProposal(null);setError("");setNotice("");},[projectId]);
-  useEffect(()=>{void load(projectId);},[projectId]);
+  useEffect(()=>{let active=true;void load(projectId,()=>active);return()=>{active=false;};},[projectId]);
  useEffect(()=>{if(!outlineTaskId)return;const timer=window.setInterval(()=>{void api<{status:string;result?:{kind:string;proposal:OutlineProposal}}>("/api/v1/tasks/"+outlineTaskId).then(task=>{if(task.status==="succeeded"&&task.result?.kind==="story_outline_proposal"&&task.result.proposal){setOutlineProposal({task_id:outlineTaskId,proposal:task.result.proposal});setOutlineTaskId("");setNotice("Outline proposal is ready for review. It has not changed the story.");}else if(["failed","cancelled","blocked"].includes(task.status)){setError("Story outline task ended with status: "+task.status);setOutlineTaskId("");}}).catch(e=>{setError(e instanceof Error?e.message:"Could not check outline task");setOutlineTaskId("");});},3000);return()=>window.clearInterval(timer);},[outlineTaskId]);
   useEffect(()=>{if(!sceneGenTaskId)return;const timer=window.setInterval(()=>{void api<{status:string;result?:{kind:string;proposal:NonNullable<typeof sceneGenProposal>["proposal"]}}>("/api/v1/tasks/"+sceneGenTaskId).then(task=>{if(task.status==="succeeded"&&task.result?.kind==="story_scenes_proposal"&&task.result.proposal){setSceneGenProposal({task_id:sceneGenTaskId,proposal:task.result.proposal});setSceneGenTaskId("");setNotice("Scene proposal is ready for review. Canonical story data is unchanged.");}else if(["failed","cancelled","blocked"].includes(task.status)){setError("Scene generation task ended with status: "+task.status);setSceneGenTaskId("");}}).catch(e=>{setError(e instanceof Error?e.message:"Could not check scene generation");setSceneGenTaskId("");});},3000);return()=>window.clearInterval(timer);},[sceneGenTaskId]);
  async function refreshSelected(id:string){const fresh=await api<StoryRecord>("/api/v1/stories/"+id);setSelected(fresh);const d=await api<{items:StoryRecord[]}>("/api/v1/stories?project_id="+projectId+"&limit=100");setStories(d.items??[]);}
