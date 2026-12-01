@@ -80,7 +80,7 @@ def update_project(db: Session, project_id: str, payload: ProjectUpdate) -> Proj
         elif key == "metadata" and value is not None:
             project.metadata_json = json.dumps(value)
         elif key == "context" and value is not None:
-            project.context_json = value.model_dump_json()
+            project.context_json = ProjectContext.model_validate(value).model_dump_json()
         elif key == "name" and value is not None:
             project.name = value.strip()
         elif key == "description":
