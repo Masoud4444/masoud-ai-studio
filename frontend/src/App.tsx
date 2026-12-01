@@ -49,7 +49,7 @@ function App() {
     setLoading(true);
     setError("");
     try {
-      const response = await fetch("/api/v1/projects?limit=50");
+      const response = await fetch("/api/v1/projects?limit=200");
       if (!response.ok) throw new Error(response.status === 404 ? "API route not found" : `API error (${response.status})`);
       const data = await response.json() as ProjectPage;
       const activeProjects = data.items ?? [];
