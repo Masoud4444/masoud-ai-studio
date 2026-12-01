@@ -100,7 +100,7 @@ def test_file_cannot_be_detached_while_creative_reference_uses_it():
 def test_dependency_graph_rejects_cycles_and_stales_downstream_on_supersession():
     http, engine = client_fixture()
     try:
-        project, _, character, asset_id = seed(http, "deps")
+        project, character, asset_id = seed(http, "deps")
         source = make_record(http, project, character, asset_id).json()
         dependent = http.post(f"/api/v1/projects/{project['id']}/creative-assets", json={
             "asset_id": asset_id, "owner_type": "project", "owner_id": project["id"],
