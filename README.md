@@ -67,7 +67,13 @@ Keep the backend console open while using the studio. See the Windows/frontend g
 
 ## Verification and release status
 
-Existing automated checks were run in prior Linux CI runs for earlier increments. They are historical evidence, not a verification of the latest branch head or of Windows installation. Windows setup, local browser interaction, provider interoperability, desktop packaging and code signing still require hands-on verification. Previously passing tests are not rerun solely for repetition.
+Latest hosted verification:
+- Backend run [#294](https://github.com/Masoud4444/masoud-ai-studio/actions/runs/46545595393), commit `4bdcb23fdc5e994fb2e4dcad8967e6fe2427356a`: **206 passed, 1 warning**; fresh SQLite migrations reached 0022.
+- Frontend build [#68](https://github.com/Masoud4444/masoud-ai-studio/actions/runs/46546584130), current media-workspace commit `ebd9ca608ef759afe22848ee43bce99ad5b5d7e4`: TypeScript and Vite production build passed; npm audit reported 0 vulnerabilities.
+- Windows installer [#119](https://github.com/Masoud4444/masoud-ai-studio/actions/runs/46546280960), commit `d901805dbc89d3728c401a02d4d0a4dfb08047f4`: packaged app, migrations, isolated document parser, backup/restore utilities and installer build all passed. A newer Windows run for the media-workspace commit is still pending.
+- Execution routing regression [#53](https://github.com/Masoud4444/masoud-ai-studio/actions/runs/46546584258), media-workspace commit: passed.
+
+Hosted checks do not replace target-PC acceptance. Windows account/SmartScreen/browser interaction, provider interoperability, real ComfyUI/FFmpeg hardware compatibility, and backup/restore on the user's own machine still require local verification.
 
 ## Windows desktop installer
 

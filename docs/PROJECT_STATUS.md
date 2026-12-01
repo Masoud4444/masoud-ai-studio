@@ -5,8 +5,8 @@ Last updated: 2026-12-01
 ## Current release snapshot — 2026-12-01
 
 - Active development branch: `implementation/bootstrap-001`. The branch has progressed beyond the original Windows baseline through the Project Context vertical slice and shared workspace integration. The `main` branch remains untouched at `f8f8a6e56f9fdfbc029c9350d45baf7bf0751ac3`.
-- Windows x64 preview installer: [successful GitHub Actions run 98](https://github.com/Masoud4444/masoud-ai-studio/actions/runs/46528180115), built from code commit `fa592fa234988c2f005ae6757e646cca3abc3355`. The packaged frontend, backend, migrations, isolated DOCX parser, restore utility and data-migration utility all passed their runner build/smoke steps.
-- Artifact: `Masoud-AI-Studio-Windows-x64`, 72,460,441 bytes; SHA-256 `9b5ad7f78520fe755833ef211e128cc5e6f93fb93c51e2c438202699d67c0620`; retained until 2026-12-30. The installer is unsigned and opens the UI in the system browser rather than a native Tauri window.
+- Latest successful Windows x64 preview installer: [GitHub Actions run 119](https://github.com/Masoud4444/masoud-ai-studio/actions/runs/46546280960), built from code commit `d901805dbc89d3728c401a02d4d0a4dfb08047f4`. The packaged frontend, backend, migrations, isolated DOCX parser, restore utility and data-migration utility all passed their runner build/smoke steps.
+- Artifact: `Masoud-AI-Studio-Windows-x64`, 72,470,886 bytes; ZIP SHA-256 `7df93808f0490a247769bf8e89ab33321a73fbbb92a9ed73729cc8192d0b723c`. The installer is unsigned and opens the UI in the system browser rather than a native Tauri window. A newer packaging run for current media-workspace commit `ebd9ca608ef759afe22848ee43bce99ad5b5d7e4` is still running.
 - Targeted CI reruns on the updated branch passed: [Backup service regression](https://github.com/Masoud4444/masoud-ai-studio/actions/runs/46532914950), [Runtime diagnostics regression](https://github.com/Masoud4444/masoud-ai-studio/actions/runs/46532914993) and [Desktop security regression](https://github.com/Masoud4444/masoud-ai-studio/actions/runs/46532914908). These validate the corresponding focused suites; they are not a substitute for a fresh full-suite run.
 - The latest package run proves a successful hosted Windows build and packaged startup/migration smoke test. It does **not** prove installation or backup-restore acceptance on the user's own Windows PC.
 - The packaged build protects the credential key with Windows DPAPI. Authentication/authorization is still absent; keep the service on loopback and do not expose it to a LAN or the internet.
@@ -70,11 +70,13 @@ This snapshot supersedes older dated notes below where they describe the install
 
 ## Verification evidence
 
-- Latest backend run [44515790910](https://github.com/Masoud4444/masoud-ai-studio/actions/runs/44515790910), commit `48166b4d72792e4e261e44f5eadde42eb7bc3538`: **88 passed, 1 warning**; fresh SQLite Alembic upgrade through head succeeded through migration 0012, including Research Vault search tests.
-- Latest frontend build [44515790960](https://github.com/Masoud4444/masoud-ai-studio/actions/runs/44515790960), commit `48166b4d72792e4e261e44f5eadde42eb7bc3538`: successful.
-- Windows packaging was verified on a GitHub-hosted Windows runner, including packaged startup and migrations. This is not equivalent to an end-user installation test on the target PC; real Windows account/SmartScreen/browser interaction, provider interoperability, concurrency/load behavior and data backup/restore still need acceptance checks.
+- Backend run [#294](https://github.com/Masoud4444/masoud-ai-studio/actions/runs/46545595393), commit `4bdcb23fdc5e994fb2e4dcad8967e6fe2427356a`: **206 passed, 1 warning**; fresh SQLite Alembic upgrade reached migration 0022, including the new Research Vault assessment tests.
+- Frontend build [#68](https://github.com/Masoud4444/masoud-ai-studio/actions/runs/46546584130), current commit `ebd9ca608ef759afe22848ee43bce99ad5b5d7e4`: TypeScript and Vite production build passed; npm audit reported **0 vulnerabilities**.
+- Execution routing regression [#53](https://github.com/Masoud4444/masoud-ai-studio/actions/runs/46546584258), current commit: passed.
+- Windows installer [#119](https://github.com/Masoud4444/masoud-ai-studio/actions/runs/46546280960), commit `d901805dbc89d3728c401a02d4d0a4dfb08047f4`: all packaging and smoke-test steps passed, including packaged startup/migrations, isolated DOCX parser, backup/restore utilities and installer upload. The newer run #120 for current commit `ebd9ca608ef759afe22848ee43bce99ad5b5d7e4` was still running when this status was recorded.
+- Hosted Windows success is not equivalent to end-user installation on the target PC; Windows account/SmartScreen/browser interaction, provider interoperability, hardware-dependent ComfyUI/FFmpeg behavior and backup/restore still need local acceptance checks.
 - CI mocks provider generation/model-list responses; no billable provider calls are made by CI.
-- One Starlette/httpx deprecation warning remains.
+- One Starlette/httpx deprecation warning remains in the backend suite; runner logs also report Node.js 20/punycode deprecation notices.
 
 ## Important security and implementation boundaries
 
