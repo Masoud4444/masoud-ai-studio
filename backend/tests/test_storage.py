@@ -90,3 +90,34 @@ def test_project_asset_preview_and_download_use_asset_identity(client):
     assert download.status_code == 200
     assert download.content == content
     assert download.headers["content-disposition"].startswith("attachment")
+
+
+def test_reupload_repairs_missing_content_addressed_blob(client, tmp_path):
+    project_id = create_project(client)
+    content = b"recoverable asset bytes"
+    first = client.post(
+        f"/api/v1/projects/{project_id}/assets",
+        files={"file": ("recoverable.txt", content, "text/plain")},
+    )
+    assert first.status_code == 201
+    item = first.json()
+    blob = tmp_path / "storage" / "blobs" / item["sha256"][:2] / item["sha256"]
+    assert blob.read_bytes() == content
+
+    # Simulate an interrupted/manual storage loss while retaining DB metadata.
+    blob.unlink()
+    assert not blob.exists()
+
+    second = client.post(
+        f"/api/v1/projects/{project_id}/assets",
+        files={"file": ("recoverable-again.txt", content, "text/plain")},
+    )
+    assert second.status_code == 201
+    assert second.json()["asset_id"] == item["asset_id"]
+    assert blob.read_bytes() == content
+
+    download = client.get(
+        f"/api/v1/projects/{project_id}/assets/{item['asset_id']}/file"
+    )
+    assert download.status_code == 200
+    assert download.content == content

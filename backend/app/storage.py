@@ -69,10 +69,14 @@ async def ingest_upload(db: Session, project_id: str, upload: UploadFile):
         if total == 0: raise HTTPException(400, detail={"code": "empty_upload"})
         sha, mime = digest.hexdigest(), detect_mime(prefix)
         asset = db.scalar(select(Asset).where(Asset.sha256 == sha))
+        # Repair a missing content-addressed blob when its metadata row still exists.
+        # The just-uploaded bytes have the same SHA-256 identity, so this restores
+        # the immutable object without changing existing project links.
+        destination = blob_path(sha)
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        if not destination.exists():
+            os.replace(temp, destination)
         if asset is None:
-            destination = blob_path(sha)
-            destination.parent.mkdir(parents=True, exist_ok=True)
-            if not destination.exists(): os.replace(temp, destination)
             asset = Asset(sha256=sha, size_bytes=total, mime_type=mime, storage_key=f"blobs/{sha[:2]}/{sha}")
             db.add(asset)
             db.flush()
