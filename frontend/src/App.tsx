@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { AgentsPanel, AssetsPanel, ComingSoonPanel, ExecutionPanel, SettingsPanel, ProductionPanel, ResearchPanel, StoryPanel } from "./WorkspacePanels";
 import { CharacterWorldPanel } from "./CharacterWorldPanel";
 import { TimelinePanel } from "./TimelinePanel";
+import { MediaPanel } from "./MediaPanel";
 import { ProjectDetailsPanel, ProjectsPanel } from "./ProjectsPanel";
 import type { ProjectContext } from "./ProjectContextSummary";
 import {
@@ -174,7 +175,7 @@ function App() {
           {active === "Story engine" && <StoryPanel projects={projects} selectedProjectId={selectedProjectId} onProjectChange={setSelectedProjectId} onEditContext={() => setActive("Project details")}/>}
           {active === "Characters & worlds" && <CharacterWorldPanel projects={projects} selectedProjectId={selectedProjectId} onProjectChange={setSelectedProjectId} onEditContext={() => setActive("Project details")}/>}
           {active === "Timeline" && <TimelinePanel projects={projects} selectedProjectId={selectedProjectId} onProjectChange={setSelectedProjectId} onEditContext={() => setActive("Project details")}/>}
-          {active === "Video & audio" && <ComingSoonPanel title="Video & audio" description="Media generation, audio, subtitles, editing and compositing will be integrated incrementally through the production pipeline."/>}
+          {active === "Video & audio" && <MediaPanel projects={projects} selectedProjectId={selectedProjectId} onProjectChange={setSelectedProjectId} onEditContext={() => setActive("Project details")}/>}
           {active === "Compliance" && <ComingSoonPanel title="Compliance" description="Originality, rights, platform policy and publishing-readiness checks will be added as a dedicated review layer."/>}
           {active === "Execution center" && <ExecutionPanel/>}
           {active === "Settings" && <SettingsPanel/>}

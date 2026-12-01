@@ -46,7 +46,7 @@ A public-code, private-by-design, local-first AI creative production studio for 
 - Storyboard workspace for screenplay-linked shots, reviewed image takes and FFmpeg-based animatic rendering with OpenTimelineIO interchange.
 - Characters & Worlds workspace for character/location/world data and continuity review; registered props can be created, edited and linked into continuity facts.
 - Timeline workspace for in-world events, explicit chronology constraints and cycle analysis.
-- Video & Audio, Compliance and some Settings capabilities remain staged; no incomplete module is represented as production-ready.
+- Video & Audio includes a project-scoped media review library with supported browser previews, download and safe detach; generation and silent animatic rendering remain in Storyboard. Audio generation, mixing, captions, full editing and Compliance remain staged; Settings already includes backup/restore preferences and local diagnostics.
 
 ### Local Windows launch
 - scripts/setup-windows.bat installs dependencies, builds the frontend and applies database migrations.

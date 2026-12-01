@@ -54,7 +54,7 @@ This snapshot supersedes older dated notes below where they describe the install
 - Story Engine workspace: create project stories, edit/reorder/add/remove scenes, review immutable revisions and request AI outline/scene proposals. Explicit generation requests include a bounded Project Context snapshot and Canonical Bible; proposals require human approval. Shared context is visible and editable.
 - Characters & Worlds: character/world profiles, relationships, locations, world rules, scene links, continuity facts/issues and registered prop management; shared Project Context summary/edit path.
 - Timeline workspace: in-world event creation, scene references, explicit chronology relations and partial-order analysis; shared Project Context summary/edit path.
-- Video & Audio, Compliance and Settings remain staged modules.
+- Video & Audio now includes a project-scoped media review library with browser preview for supported audio/video formats, download and safe detach; generation and silent animatic rendering remain in Storyboard. Audio generation, mixing, captions, full editing and Compliance remain staged. Settings already includes backup/restore preferences and local diagnostics; advanced settings remain staged.
 - Windows setup/start scripts and frontend guide are present under `scripts/` and `docs/FRONTEND.md`. The setup script checks Python 3.11+/Node.js 20+, installs dependencies, builds the frontend, then applies migrations.
 
 
