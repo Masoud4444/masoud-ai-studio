@@ -1,6 +1,6 @@
 # Creative Asset Lifecycle
 
-Status: **Backend v0.4 and project library UI v0.3 implemented; broader production integration and recovery proof pending**
+Status: **Backend v0.4 and project library UI v0.4 implemented; broader production integration and recovery proof pending**
 Date: 2026-12-01
 
 ## Purpose
