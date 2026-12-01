@@ -152,3 +152,20 @@
 .take-comparison-item>small{font-size:8px;color:#9297a5;overflow-wrap:anywhere}
 .take-comparison-item>.secondary-button{justify-self:start}
 @media(max-width:620px){.take-comparison-grid{grid-template-columns:1fr}.take-comparison-item>img,.take-comparison-item>video{max-height:220px}}
+
+/* Persistent creative reference library */
+.creative-library-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:14px 0 22px}
+.creative-library-summary>div{display:grid;gap:4px;padding:12px;border:1px solid var(--line);border-radius:9px;background:#191c24}
+.creative-library-summary b{font-size:20px;color:#e8d9a5}.creative-library-summary span{font-size:9px;color:#9298a6}
+.creative-record-list{display:grid;gap:10px;margin:10px 0 22px}
+.creative-record-card{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;padding:13px;border:1px solid var(--line);border-radius:10px;background:#191c24}
+.creative-record-main{min-width:0}.creative-record-heading{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.creative-record-heading>b{font-size:12px}
+.creative-record-meta{display:flex;gap:7px;flex-wrap:wrap;margin-top:7px}.creative-record-meta span{font-size:8px;color:#a9a4bd;padding:4px 6px;border-radius:5px;background:#252535;text-transform:capitalize}
+.creative-record-main p{margin:8px 0 0;color:#aeb3c0;font-size:10px;line-height:1.55}.creative-record-main>small{display:block;margin-top:7px;color:#9c91bd;font-size:9px}
+.creative-record-actions{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;max-width:330px}
+.creative-record-actions button,.creative-record-actions a{font-size:9px;padding:6px 8px;display:inline-flex;align-items:center;gap:4px;text-decoration:none}
+.creative-history{grid-column:1/-1;border-top:1px solid var(--line);padding-top:10px;display:grid;gap:7px}.creative-history>b{font-size:10px}
+.creative-history>div{display:flex;align-items:center;gap:9px;padding:7px;background:#141720;border-radius:6px}.creative-history>div>span{font-size:9px;flex:1}.creative-history>div>small{font-size:8px;color:#8c92a0}
+.creative-register-modal{max-height:90vh;overflow:auto}.creative-register-modal .modal-heading p{margin:5px 0 0;color:#a2a7b5;font-size:10px;overflow-wrap:anywhere}
+@media(max-width:850px){.creative-record-card{grid-template-columns:1fr}.creative-record-actions{justify-content:flex-start;max-width:none}}
+@media(max-width:600px){.creative-library-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.creative-record-meta{gap:4px}}
