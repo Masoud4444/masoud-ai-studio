@@ -136,3 +136,37 @@ def test_research_vault_http_rejects_unsafe_urls_and_evidence_orphaning(client):
     )
     assert detach.status_code == 409
     assert detach.json()["detail"]["code"] == "research_source_has_claim_evidence"
+
+
+
+def test_research_source_assessment_http_round_trip_and_stale_write(client):
+    project = client.post("/api/v1/projects", json={"name": "Assessment project"}).json()
+    source = client.post("/api/v1/research/sources", json={
+        "source_type": "note", "title": "Manual assessment", "project_id": project["id"]
+    }).json()
+    payload = {
+        "expected_version": 0,
+        "assessment": {
+            "source_tier": "secondary",
+            "author_identity": "named_unverified",
+            "methodology": "partial",
+            "independence": "unknown",
+            "recency": "historical",
+            "limitations": "The source does not publish its raw dataset.",
+            "reviewer_note": "Treat as context, not definitive evidence.",
+        },
+    }
+    updated = client.patch(
+        f"/api/v1/research/sources/{source['id']}/assessment", json=payload
+    )
+    assert updated.status_code == 200
+    assert updated.json()["assessment_version"] == 1
+    assert updated.json()["assessment"]["source_tier"] == "secondary"
+
+    stale = client.patch(
+        f"/api/v1/research/sources/{source['id']}/assessment", json=payload
+    )
+    assert stale.status_code == 409
+    current = client.get(f"/api/v1/research/sources/{source['id']}").json()
+    assert current["assessment_version"] == 1
+    assert current["assessment"]["methodology"] == "partial"

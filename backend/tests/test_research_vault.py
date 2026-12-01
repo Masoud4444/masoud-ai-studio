@@ -9,11 +9,12 @@ from backend.app.database import Base
 from backend.app.models import Asset, Project, ProjectAsset, ResearchEvent
 from backend.app.research_schemas import (
     ResearchClaimCreate, ResearchClaimUpdate, ResearchEvidenceCreate, ResearchSourceCreate,
+    ResearchSourceAssessment, ResearchSourceAssessmentUpdate,
 )
 from backend.app.research_vault import (
     create_claim, create_evidence, create_source, detach_source_from_project,
     get_claim, get_source, link_evidence_to_claim, link_source_to_project,
-    list_claims, list_evidence, list_sources, update_claim,
+    list_claims, list_evidence, list_sources, update_claim, update_source_assessment,
 )
 
 
@@ -210,3 +211,50 @@ def test_document_source_asset_must_be_attached_to_selected_project(db_session):
     ))
     assert source["asset_id"] == asset.id
     assert source["content_hash"] == asset.sha256
+
+
+
+def test_source_assessment_is_human_reviewed_versioned_and_audited(db_session):
+    source = create_source(db_session, ResearchSourceCreate(
+        source_type="note", title="Assessment source"
+    ))
+    assert source["assessment_version"] == 0
+    assert source["assessment"]["source_tier"] == "unknown"
+
+    assessment = ResearchSourceAssessment(
+        source_tier="primary",
+        author_identity="verified",
+        methodology="transparent",
+        independence="independent",
+        recency="current",
+        limitations="Sample covers one region only.",
+        reviewer_note="Method and author checked against the original report.",
+    )
+    updated = update_source_assessment(
+        db_session, source["id"],
+        ResearchSourceAssessmentUpdate(expected_version=0, assessment=assessment),
+    )
+    assert updated["assessment_version"] == 1
+    assert updated["assessment"]["source_tier"] == "primary"
+    assert updated["assessment"]["limitations"] == "Sample covers one region only."
+    assert db_session.scalars(select(ResearchEvent).where(
+        ResearchEvent.entity_id == source["id"],
+        ResearchEvent.event_type == "source_assessment_updated",
+    )).first() is not None
+
+    with pytest.raises(HTTPException) as stale:
+        update_source_assessment(
+            db_session, source["id"],
+            ResearchSourceAssessmentUpdate(expected_version=0, assessment=ResearchSourceAssessment()),
+        )
+    assert stale.value.status_code == 409
+    current = get_source(db_session, source["id"])
+    assert current["assessment_version"] == 1
+    assert current["assessment"]["source_tier"] == "primary"
+
+
+def test_source_assessment_rejects_unknown_fields_and_oversized_notes():
+    with pytest.raises(ValidationError):
+        ResearchSourceAssessment(unreviewed_score=99)
+    with pytest.raises(ValidationError):
+        ResearchSourceAssessment(limitations="x" * 2001)

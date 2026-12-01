@@ -23,7 +23,7 @@ from .document_ingestion import extract_document
 from .research_vault import (
     create_source, get_source, list_sources, link_source_to_project,
     detach_source_from_project, create_evidence, list_evidence,
-    create_claim, list_claims, get_claim, link_evidence_to_claim, update_claim,
+    create_claim, list_claims, get_claim, link_evidence_to_claim, update_claim, update_source_assessment,
 )
 from .story_engine import create_story, list_stories, get_story, update_story, create_scene, update_scene, delete_scene, reorder_scenes
 from .story_export import render_fountain
@@ -45,7 +45,7 @@ from .storyboard_video import create_storyboard_video_task, prepare_storyboard_v
 from .media_workflow_registry import list_media_workflows, check_workflow_compatibility
 from .research_schemas import (
     ResearchSourceCreate, ResearchEvidenceCreate, ResearchClaimCreate,
-    ResearchClaimEvidenceCreate, ResearchClaimUpdate,
+    ResearchClaimEvidenceCreate, ResearchClaimUpdate, ResearchSourceAssessmentUpdate,
 )
 
 router = APIRouter(prefix="/api/v1", tags=["studio"])
@@ -615,6 +615,14 @@ def get_research_sources(
 @router.get("/research/sources/{source_id}")
 def get_research_source(source_id: str, db: Session = Depends(get_db)):
     return get_source(db, source_id)
+
+
+
+@router.patch("/research/sources/{source_id}/assessment")
+def patch_research_source_assessment(
+    source_id: str, payload: ResearchSourceAssessmentUpdate, db: Session = Depends(get_db)
+):
+    return update_source_assessment(db, source_id, payload)
 
 
 @router.post("/research/sources/{source_id}/projects/{project_id}")

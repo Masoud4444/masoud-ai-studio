@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Any, Literal
 from urllib.parse import urlsplit
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 SourceType = Literal["url", "document", "note", "transcript", "dataset", "other"]
 EvidenceType = Literal["quote", "data", "observation", "transcript", "other"]
@@ -72,3 +72,29 @@ class ResearchClaimUpdate(BaseModel):
 class ResearchClaimEvidenceCreate(BaseModel):
     relationship: EvidenceRelation
     note: str | None = Field(default=None, max_length=2000)
+
+
+SourceTier = Literal["primary", "secondary", "tertiary", "unknown"]
+AuthorIdentity = Literal["verified", "named_unverified", "anonymous", "not_applicable", "unknown"]
+Methodology = Literal["transparent", "partial", "not_reported", "not_applicable", "unknown"]
+Independence = Literal["independent", "affiliated", "unknown"]
+Recency = Literal["current", "historical", "unknown"]
+
+
+class ResearchSourceAssessment(BaseModel):
+    """Human-reviewed source-quality dimensions; deliberately no universal numeric score."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    source_tier: SourceTier = "unknown"
+    author_identity: AuthorIdentity = "unknown"
+    methodology: Methodology = "unknown"
+    independence: Independence = "unknown"
+    recency: Recency = "unknown"
+    limitations: str = Field(default="", max_length=2000)
+    reviewer_note: str = Field(default="", max_length=2000)
+
+
+class ResearchSourceAssessmentUpdate(BaseModel):
+    expected_version: int = Field(ge=0)
+    assessment: ResearchSourceAssessment

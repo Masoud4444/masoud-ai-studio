@@ -28,7 +28,7 @@ This snapshot supersedes older dated notes below where they describe the install
 
 - Storyboard & Animatic v0.1: screenplay-evidence-linked shots, ordered shot metadata, reviewable image takes, ComfyUI image/video adapters, approved-take-only FFmpeg animatic rendering and OpenTimelineIO timeline interchange. Animatic output is stored in project assets and attached to the completed Task Manager record. v1 is silent/picture-only; audio and full editing remain staged.
 
-- FastAPI application, SQLAlchemy 2 models, SQLite baseline and Alembic migrations 0001–0021.
+- FastAPI application, SQLAlchemy 2 models, SQLite baseline and Alembic migrations 0001–0022.
 - Project create/list/read/update/archive/restore API, optimistic version checks, duplicate-slug handling, escaped server-side search and pagination.
 - First-class Project Context stored separately from generic metadata, schema-validated and updated under the same project version contract.
 - Content-addressed asset storage using SHA-256, streamed uploads, size limits, temporary staging, atomic placement, MIME sniffing, filename sanitization, project listing and detach.
@@ -40,7 +40,7 @@ This snapshot supersedes older dated notes below where they describe the install
 - Story Engine v0.1: project-linked story dossiers, ordered editable scene scripts, beats, act structure, optimistic version checks and immutable full-story revisions. Explicit outline/scene generation tasks capture a bounded Project Context + Canonical Bible snapshot; proposals remain review-only until approved.
 - Timeline & Event Continuity: story-scoped in-world events, explicit before/after constraints, cycle prevention and deterministic topological-layer analysis. Screenplay scene order is not treated as in-world chronology.
 - Story Prop Registry: canonical story-scoped props with ownership checks, lifecycle status, holder links and optimistic versioning; continuity facts resolve registered prop IDs.
-- Research Vault v0.2: source records, reusable project-source links, asset references, metadata-only URL records, bounded local PDF/DOCX extraction in a timed subprocess, exact evidence excerpts with page/paragraph locators, SHA-256 evidence deduplication, project claims, supporting/contradicting/contextualizing relationships, review gates, append-only provenance events and project-scoped full-text search across source metadata, evidence and claims. No migration required for search.
+- Research Vault v0.3: source records, reusable project-source links, asset references, metadata-only URL records, bounded local PDF/DOCX extraction in a timed subprocess, exact evidence excerpts, SHA-256 evidence deduplication, project claims and evidence relations, append-only provenance, project-scoped full-text search, and versioned human-reviewed source-quality dimensions. Assessment updates are optimistic and audited; the product intentionally does not invent a universal numeric credibility score.
 
 ## Implemented frontend
 
@@ -50,7 +50,7 @@ This snapshot supersedes older dated notes below where they describe the install
 - Production room: create/list preproduction runs, inspect step state and approval gates, pause/resume/cancel controls; shared Project Context summary and edit path.
 - AI agents: create draft profiles, view registry, enable/disable where provider/model requirements permit.
 - Assets: project selection, upload, list and detach. Detach does not delete the shared content-addressed blob; shared Project Context summary and edit path.
-- Research Vault workspace: register sources, browse project-linked sources, capture exact evidence excerpts/locators, create project claims, link evidence as support/contradiction/context, accept/reject claims only when the required evidence relation exists, and search source metadata, excerpts, locators and claims with optional project scope. Existing project assets can be attached to source records with project-scope validation. Shared Project Context summary/edit path is available; HTTP integration tests cover source/evidence/claim flows and safe refusal to detach referenced sources.
+- Research Vault workspace: register sources, browse project-linked sources, capture exact evidence excerpts/locators, create project claims, link evidence as support/contradiction/context, review claims, assess source tier/author/methodology/independence/recency with limitations and reviewer notes, and search records by project scope. Assessment revisions are audited and protected by expected-version checks. Shared Project Context summary/edit path is available.
 - Story Engine workspace: create project stories, edit/reorder/add/remove scenes, review immutable revisions and request AI outline/scene proposals. Explicit generation requests include a bounded Project Context snapshot and Canonical Bible; proposals require human approval. Shared context is visible and editable.
 - Characters & Worlds: character/world profiles, relationships, locations, world rules, scene links, continuity facts/issues and registered prop management; shared Project Context summary/edit path.
 - Timeline workspace: in-world event creation, scene references, explicit chronology relations and partial-order analysis; shared Project Context summary/edit path.
@@ -91,7 +91,7 @@ This snapshot supersedes older dated notes below where they describe the install
 ## Not implemented yet
 
 - Native Tauri desktop window, Android companion and hardened Web/PWA. A self-contained Windows x64 installer now exists, but it opens the local studio in the default browser rather than a native app window.
-- OCR/transcription, source credibility scoring and semantic/embedding search remain outstanding. Bounded PDF/DOCX extraction, metadata-only URL records, source/evidence/claim provenance and project-scoped full-text search are implemented.
+- OCR/transcription, automated source scoring and semantic/embedding search remain outstanding. Bounded PDF/DOCX extraction, manual source-quality assessment, metadata-only URL records, source/evidence/claim provenance and project-scoped full-text search are implemented.
 - Universe/series/season/episode hierarchy, cross-story canon and franchise-level continuity remain outstanding. Story dossiers, scene scripts, beat/act structures, scene ordering, Character/World Bible, continuity, timeline, props and storyboard/animatic foundations are implemented.
 - Visual Style Engine, character model sheets and full cinematography controls remain outstanding. The current storyboard workspace, reviewed image takes and silent approved-take Animatic v0.1 are implemented.
 - Local ComfyUI-based storyboard image/video adapters are implemented as optional worker integrations; broader image/video/audio generation, subtitles, non-destructive editing and VFX/compositing remain outstanding.
@@ -101,7 +101,7 @@ This snapshot supersedes older dated notes below where they describe the install
 
 ## Next implementation sequence
 
-1. Expand Research Vault with OCR/transcription behind explicit local processing controls, stronger OS-level parser sandboxing, source credibility scoring and semantic search. Do not add background URL fetching until an SSRF-safe fetch subsystem exists.
+1. Expand Research Vault with OCR/transcription behind explicit local processing controls, stronger OS-level parser sandboxing, automated source scoring and semantic search. Do not add background URL fetching until an SSRF-safe fetch subsystem exists.
 2. Add end-to-end integration tests across project context, assets, Research Vault, Story/Character/World, Timeline, production and Agent workflows.
 3. Implement universe/series/season/episode hierarchy and cross-story canon/continuity; then add the Visual Style Engine and character model-sheet workflow.
 4. Implement hard worker execution isolation and multi-worker-safe claims before expanding creative handlers; then extend Agent Runtime/Tool Broker with explicit permission checks, approval enforcement, budget reconciliation and sandboxing.

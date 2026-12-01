@@ -16,7 +16,7 @@ from .models import (
 )
 from .research_schemas import (
     ResearchClaimCreate, ResearchClaimUpdate, ResearchEvidenceCreate,
-    ResearchSourceCreate,
+    ResearchSourceCreate, ResearchSourceAssessment, ResearchSourceAssessmentUpdate,
 )
 
 
@@ -63,6 +63,8 @@ def _source_payload(db: Session, source: ResearchSource) -> dict:
         "retrieved_at": source.retrieved_at, "language": source.language,
         "summary": source.summary, "asset_id": source.asset_id,
         "content_hash": source.content_hash, "metadata": json.loads(source.metadata_json),
+        "assessment": ResearchSourceAssessment.model_validate(json.loads(source.assessment_json or "{}")).model_dump(),
+        "assessment_version": source.assessment_version,
         "project_ids": project_ids, "created_at": source.created_at,
         "updated_at": source.updated_at,
     }
@@ -143,6 +145,26 @@ def get_source(db: Session, source_id: str) -> dict:
     source = db.get(ResearchSource, source_id)
     if source is None:
         raise HTTPException(status_code=404, detail={"code": "research_source_not_found"})
+    return _source_payload(db, source)
+
+
+
+def update_source_assessment(db: Session, source_id: str, payload: ResearchSourceAssessmentUpdate) -> dict:
+    source = db.get(ResearchSource, source_id)
+    if source is None:
+        raise HTTPException(status_code=404, detail={"code": "research_source_not_found"})
+    if source.assessment_version != payload.expected_version:
+        raise HTTPException(status_code=409, detail={"code": "research_assessment_version_conflict"})
+    source.assessment_json = _json(payload.assessment.model_dump())
+    source.assessment_version += 1
+    source.updated_at = _now()
+    _event(db, "source", source.id, "source_assessment_updated", {
+        "assessment_version": source.assessment_version,
+        "source_tier": payload.assessment.source_tier,
+        "methodology": payload.assessment.methodology,
+    })
+    db.commit()
+    db.refresh(source)
     return _source_payload(db, source)
 
 

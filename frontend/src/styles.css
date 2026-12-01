@@ -104,3 +104,14 @@
 .project-context-ai-note{margin:8px 0 12px;color:#aaa6c0;font-size:9px;line-height:1.55}
 @media(max-width:900px){.project-context-summary-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:600px){.project-context-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.project-context-summary-head{align-items:flex-start}}
+
+
+/* Human-reviewed Research Vault source assessment. */
+.research-assessment-form{margin:0 0 14px;padding:13px;border:1px solid #353b49;border-radius:9px;background:#181d27}
+.research-assessment-form .form-title{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.research-assessment-form .form-title small{margin-left:auto;color:#9b91c2;font-size:9px}
+.research-assessment-form .form-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
+.research-assessment-form .field-label textarea{min-height:58px}
+.research-assessment-form .form-foot{align-items:center;gap:10px;flex-wrap:wrap}
+.research-assessment-form .form-foot>span{font-size:9px;color:#aaa6c0}
+@media(max-width:600px){.research-assessment-form .form-grid{grid-template-columns:1fr}}

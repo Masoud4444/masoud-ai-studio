@@ -31,7 +31,7 @@ A public-code, private-by-design, local-first AI creative production studio for 
 - Production Orchestrator with preproduction workflow, approval gates and run pause/resume/cancel.
 - Worker Supervisor with handler allowlist, lease heartbeat, bounded JSON results and sanitized failures; disabled by default.
 - Agent Manager with lifecycle governance, tool grants and budget reservation ledger; first text-only Agent Runtime uses explicit AI-generation permission, configured pricing, conservative budget reservation and Gateway idempotency. Tool Broker, tool execution and process sandbox are not implemented.
-- Research Vault with project-scoped sources, exact evidence excerpts/locators, claims, provenance, search and bounded local PDF/DOCX text extraction.
+- Research Vault with project-scoped sources, exact evidence excerpts/locators, claims, provenance, search, bounded local PDF/DOCX extraction and versioned human-reviewed source-quality dimensions.
 - Story Engine with story dossiers, ordered scene outlines and immutable revision history.
 - Character and World Bible with relationships, locations, rules and scene links.
 - Story prop registry with stable object identity and continuity references.
@@ -40,7 +40,7 @@ A public-code, private-by-design, local-first AI creative production studio for 
 ### Frontend
 - React, TypeScript, Vite and responsive dark studio shell.
 - Overview, paginated Projects library, editable Project Context with shared summaries across project workspaces, Production, AI Agents and Assets.
-- Research Vault workspace with source/evidence/claim management, search and document extraction.
+- Research Vault workspace with source/evidence/claim management, source assessment, search and document extraction.
 - Story Engine workspace for story dossiers, scenes and revision history.
 - Storyboard workspace for screenplay-linked shots, reviewed image takes and FFmpeg-based animatic rendering with OpenTimelineIO interchange.
 - Characters & Worlds workspace for character/location/world data and continuity review; registered props can be created, edited and linked into continuity facts.
