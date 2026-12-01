@@ -132,3 +132,34 @@ def test_character_world_rejects_whitespace_only_required_fields(client):
     assert character.status_code == 422
     assert location.status_code == 422
     assert rule.status_code == 422
+
+
+
+def test_world_location_updates_are_versioned_and_stale_writes_are_rejected(client):
+    http, factory = client
+    story_id, _ = seed_story(factory, "location-version")
+    created = http.post(
+        f"/api/v1/stories/{story_id}/locations",
+        json={"name": "  Old Bazaar  ", "location_type": "  district  "},
+    )
+    assert created.status_code == 201
+    location = created.json()
+    assert location["name"] == "Old Bazaar"
+    assert location["location_type"] == "district"
+    assert location["version"] == 1
+
+    updated = http.patch(
+        f"/api/v1/stories/{story_id}/locations/{location['id']}",
+        json={"expected_version": 1, "name": "Grand Bazaar", "location_type": "district"},
+    )
+    assert updated.status_code == 200
+    assert updated.json()["version"] == 2
+
+    stale = http.patch(
+        f"/api/v1/stories/{story_id}/locations/{location['id']}",
+        json={"expected_version": 1, "name": "Stale location", "location_type": "district"},
+    )
+    assert stale.status_code == 409
+    assert stale.json()["detail"]["code"] == "location_version_conflict"
+    bible = http.get(f"/api/v1/stories/{story_id}/bible")
+    assert bible.json()["locations"][0]["name"] == "Grand Bazaar"

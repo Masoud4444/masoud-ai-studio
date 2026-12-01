@@ -169,9 +169,34 @@ def create_character(sid:str,p:CharacterIn,db:Session=Depends(get_db)):
 @router.patch("/stories/{sid}/characters/{cid}")
 def update_character(sid:str,cid:str,p:CharacterEdit,db:Session=Depends(get_db)):
     x=_owned(db,Character,cid,sid)
-    if x.version!=p.expected_version: raise HTTPException(409,detail={"code":"character_version_conflict","current_version":x.version})
-    for k,v in p.model_dump(exclude={"expected_version"}).items(): setattr(x,{"appearance":"appearance_json","psychology":"psychology_json"}.get(k,k),_dump(v) if k in ("appearance","psychology") else v.strip() if k=="name" else v)
-    x.version+=1;x.updated_at=_now();_snapshot(db,sid,"Character updated");db.commit();db.refresh(x);return _char(x)
+    values=p.model_dump(exclude={"expected_version"})
+    for key in ("appearance","psychology"):
+        if key in values:
+            values[key+"_json"]=_dump(values.pop(key))
+    values["version"]=Character.version+1
+    values["updated_at"]=_now()
+    result=db.execute(
+        update(Character)
+        .where(
+            Character.id==cid,
+            Character.story_id==sid,
+            Character.version==p.expected_version,
+        )
+        .values(**values)
+        .execution_options(synchronize_session=False)
+    )
+    if result.rowcount != 1:
+        db.rollback()
+        current=db.get(Character,cid)
+        raise HTTPException(409,detail={
+            "code":"character_version_conflict",
+            "current_version":current.version if current and current.story_id==sid else None,
+        })
+    db.refresh(x)
+    _snapshot(db,sid,"Character updated")
+    db.commit()
+    db.refresh(x)
+    return _char(x)
 @router.post("/stories/{sid}/relationships",status_code=201)
 def create_relationship(sid:str,p:RelationshipIn,db:Session=Depends(get_db)):
     _story(db,sid)
@@ -188,9 +213,34 @@ def create_location(sid:str,p:LocationIn,db:Session=Depends(get_db)):
 @router.patch("/stories/{sid}/locations/{lid}")
 def update_location(sid:str,lid:str,p:LocationEdit,db:Session=Depends(get_db)):
     x=_owned(db,Location,lid,sid)
-    if x.version!=p.expected_version: raise HTTPException(409,detail={"code":"location_version_conflict","current_version":x.version})
-    for k,v in p.model_dump(exclude={"expected_version"}).items(): setattr(x,{"geography":"geography_json","culture":"culture_json"}.get(k,k),_dump(v) if k in ("geography","culture") else v.strip() if k=="name" else v)
-    x.version+=1;x.updated_at=_now();_snapshot(db,sid,"World location updated");db.commit();db.refresh(x);return _loc(x)
+    values=p.model_dump(exclude={"expected_version"})
+    for key in ("geography","culture"):
+        if key in values:
+            values[key+"_json"]=_dump(values.pop(key))
+    values["version"]=Location.version+1
+    values["updated_at"]=_now()
+    result=db.execute(
+        update(Location)
+        .where(
+            Location.id==lid,
+            Location.story_id==sid,
+            Location.version==p.expected_version,
+        )
+        .values(**values)
+        .execution_options(synchronize_session=False)
+    )
+    if result.rowcount != 1:
+        db.rollback()
+        current=db.get(Location,lid)
+        raise HTTPException(409,detail={
+            "code":"location_version_conflict",
+            "current_version":current.version if current and current.story_id==sid else None,
+        })
+    db.refresh(x)
+    _snapshot(db,sid,"World location updated")
+    db.commit()
+    db.refresh(x)
+    return _loc(x)
 @router.post("/stories/{sid}/rules",status_code=201)
 def create_rule(sid:str,p:RuleIn,db:Session=Depends(get_db)):
     _story(db,sid);x=WorldRule(story_id=sid,**p.model_dump());db.add(x);db.flush();_snapshot(db,sid,"World rule created");db.commit();return {"id":x.id,"category":x.category,"statement":x.statement,"rationale":x.rationale}
