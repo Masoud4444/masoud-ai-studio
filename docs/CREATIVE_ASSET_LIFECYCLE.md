@@ -99,7 +99,7 @@ The initial implementation may expose focused screens in Assets, Characters & Wo
 - Project archive/restore must preserve all creative assets and their links.
 - Export/import should preserve IDs or stable mappings, version history, provenance and approval state.
 
-## Backend v0.2 delivered
+## Backend v0.3 delivered
 
 - Alembic migration `0023_creative_asset_lifecycle` adds versioned semantic records and append-only review events.
 - Existing project assets can be linked to project, story, character, location, prop, scene or storyboard shot owners after strict project/story ownership checks.
@@ -118,6 +118,8 @@ The initial implementation may expose focused screens in Assets, Characters & Wo
 - The Assets workspace now shows a project-wide library view combining stored files and semantic creative-reference records.
 - Operators can register uploaded files under typed categories (character sheets, story/world Bibles, storyboard frames/shots, audio, music, exports and more), attach them to project/story/character/location/prop/scene/shot owners, and retain title, description and prompt snapshot.
 - The library shows revision, approval state, owner and review actions; it exposes revision history and the original stored binary. The existing Character & Worlds sheet workflow remains available.
+- Generated storyboard image takes, generated storyboard video takes, and rendered animatic video/OTIO timeline outputs are automatically registered as semantic creative records; the binary remains in shared project storage.
+- Manual storyboard takes are also registered. Selecting, approving or rejecting a take synchronizes its creative-reference review state and preserves review events; a previously approved take is marked superseded when another take is selected/approved.
 - The UI build passed on commit `e74e5b8` (run [46650000223](https://github.com/Masoud4444/masoud-ai-studio/actions/runs/46650000223)).
 
 ## Remaining implementation sequence
