@@ -9,7 +9,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from .character_world import Character, Location
 from .database import get_db
-from .models import Asset, CreativeAssetRecord, CreativeAssetReviewEvent, Project, ProjectAsset, Story, StoryScene, StoryboardShot
+from .models import Asset, CreativeAssetDependency, CreativeAssetRecord, CreativeAssetReviewEvent, Project, ProjectAsset, Story, StoryScene, StoryboardShot
 from .props import StoryProp
 
 router = APIRouter(prefix="/api/v1/projects/{project_id}/creative-assets", tags=["creative-assets"])
@@ -17,7 +17,7 @@ OWNERS = {"project", "story", "character", "location", "prop", "scene", "shot"}
 TRANSITIONS = {"draft": {"in_review", "rejected", "archived"},
                "in_review": {"approved", "rejected", "archived"},
                "rejected": {"in_review", "archived"},
-               "approved": {"archived"}, "superseded": {"archived"}, "archived": set()}
+               "approved": {"archived"}, "superseded": {"archived"}, "stale": {"in_review", "archived"}, "archived": set()}
 
 
 def _now():
@@ -154,6 +154,51 @@ def _events(db: Session, record_id: str):
              "review_note": x.review_note, "created_at": x.created_at} for x in rows]
 
 
+
+class CreativeAssetDependencyCreate(BaseModel):
+    dependent_record_id: str = Field(min_length=36, max_length=36)
+    relationship_type: str = Field(default="derived_from", min_length=1, max_length=40)
+
+    @field_validator("relationship_type")
+    @classmethod
+    def normalize_relationship(cls, value):
+        value = value.strip().casefold()
+        if not re.fullmatch(r"[a-z][a-z0-9_-]{0,39}", value):
+            raise ValueError("Invalid dependency relationship")
+        return value
+
+
+def mark_downstream_creative_assets_stale(db: Session, source_record_id: str,
+                                           reason: str = "An upstream approved reference changed"):
+    queue = [source_record_id]
+    visited = {source_record_id}
+    while queue:
+        current = queue.pop(0)
+        dependent_ids = db.scalars(select(CreativeAssetDependency.dependent_record_id).where(
+            CreativeAssetDependency.source_record_id == current
+        )).all()
+        for dependent_id in dependent_ids:
+            if dependent_id in visited:
+                continue
+            visited.add(dependent_id)
+            row = db.get(CreativeAssetRecord, dependent_id)
+            if row is None:
+                continue
+            if row.status in {"draft", "in_review", "approved"}:
+                previous = row.status
+                changed = db.execute(update(CreativeAssetRecord).where(
+                    CreativeAssetRecord.id == row.id,
+                    CreativeAssetRecord.version == row.version,
+                    CreativeAssetRecord.status == previous,
+                ).values(status="stale", review_note=reason,
+                         version=CreativeAssetRecord.version + 1, updated_at=_now()
+                ).execution_options(synchronize_session=False))
+                if changed.rowcount:
+                    db.add(CreativeAssetReviewEvent(record_id=row.id, from_status=previous,
+                        to_status="stale", review_note=reason))
+            queue.append(dependent_id)
+
+
 @router.post("", status_code=201)
 def create_record(project_id: str, payload: CreativeAssetCreate, db: Session = Depends(get_db)):
     _project(db, project_id)
@@ -268,6 +313,9 @@ def review_record(project_id: str, record_id: str, payload: CreativeAssetReview,
             if changed.rowcount:
                 db.add(CreativeAssetReviewEvent(record_id=old.id, from_status="approved",
                     to_status="superseded", review_note="Superseded by a newer approved revision"))
+                mark_downstream_creative_assets_stale(
+                    db, old.id, "An upstream approved reference was superseded by a newer revision"
+                )
     changed = db.execute(update(CreativeAssetRecord).where(
         CreativeAssetRecord.id == record_id, CreativeAssetRecord.project_id == project_id,
         CreativeAssetRecord.version == payload.expected_version, CreativeAssetRecord.status == previous
@@ -288,6 +336,70 @@ def review_record(project_id: str, record_id: str, payload: CreativeAssetReview,
         raise HTTPException(409, detail={"code": "creative_asset_approval_conflict"})
     db.refresh(row)
     return {"record": _out(db, row), "history": _events(db, record_id)}
+
+
+
+@router.post("/{record_id}/dependencies", status_code=201)
+def create_dependency(project_id: str, record_id: str, payload: CreativeAssetDependencyCreate,
+                      db: Session = Depends(get_db)):
+    _project(db, project_id)
+    source = db.scalar(select(CreativeAssetRecord).where(
+        CreativeAssetRecord.id == record_id, CreativeAssetRecord.project_id == project_id))
+    dependent = db.scalar(select(CreativeAssetRecord).where(
+        CreativeAssetRecord.id == payload.dependent_record_id,
+        CreativeAssetRecord.project_id == project_id))
+    if source is None or dependent is None:
+        raise HTTPException(404, detail={"code": "creative_asset_dependency_record_not_found"})
+    if source.id == dependent.id:
+        raise HTTPException(409, detail={"code": "creative_asset_dependency_cycle"})
+    edges = db.execute(select(CreativeAssetDependency.source_record_id,
+                              CreativeAssetDependency.dependent_record_id).where(
+        CreativeAssetDependency.project_id == project_id
+    )).all()
+    adjacency: dict[str, list[str]] = {}
+    for upstream, downstream in edges:
+        adjacency.setdefault(upstream, []).append(downstream)
+    pending, visited = [dependent.id], set()
+    while pending:
+        current = pending.pop()
+        if current == source.id:
+            raise HTTPException(409, detail={"code": "creative_asset_dependency_cycle"})
+        if current in visited:
+            continue
+        visited.add(current)
+        pending.extend(adjacency.get(current, []))
+    link = CreativeAssetDependency(project_id=project_id, source_record_id=source.id,
+                                   dependent_record_id=dependent.id,
+                                   relationship_type=payload.relationship_type)
+    db.add(link)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(409, detail={"code": "creative_asset_dependency_exists"})
+    db.refresh(link)
+    return {"id": link.id, "project_id": project_id, "source_record_id": source.id,
+            "dependent_record_id": dependent.id, "relationship_type": link.relationship_type,
+            "created_at": link.created_at}
+
+
+@router.get("/{record_id}/dependencies")
+def list_dependencies(project_id: str, record_id: str, db: Session = Depends(get_db)):
+    row = db.scalar(select(CreativeAssetRecord).where(
+        CreativeAssetRecord.id == record_id, CreativeAssetRecord.project_id == project_id))
+    if row is None:
+        raise HTTPException(404, detail={"code": "creative_asset_not_found"})
+    links = db.scalars(select(CreativeAssetDependency).where(
+        CreativeAssetDependency.project_id == project_id,
+        (CreativeAssetDependency.source_record_id == record_id)
+        | (CreativeAssetDependency.dependent_record_id == record_id),
+    ).order_by(CreativeAssetDependency.created_at, CreativeAssetDependency.id)).all()
+    return {"items": [{
+        "id": link.id, "source_record_id": link.source_record_id,
+        "dependent_record_id": link.dependent_record_id,
+        "relationship_type": link.relationship_type, "created_at": link.created_at,
+        "direction": "outgoing" if link.source_record_id == record_id else "incoming",
+    } for link in links]}
 
 
 @router.get("/{record_id}/history")

@@ -478,3 +478,18 @@ class CreativeAssetReviewEvent(Base):
     to_status: Mapped[str] = mapped_column(String(16), nullable=False)
     review_note: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+
+class CreativeAssetDependency(Base):
+    __tablename__ = "creative_asset_dependencies"
+    __table_args__ = (
+        UniqueConstraint("source_record_id", "dependent_record_id", name="uq_creative_asset_dependency"),
+        Index("ix_creative_asset_dependency_project_source", "project_id", "source_record_id"),
+        Index("ix_creative_asset_dependency_project_dependent", "project_id", "dependent_record_id"),
+    )
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="RESTRICT"), index=True, nullable=False)
+    source_record_id: Mapped[str] = mapped_column(ForeignKey("creative_asset_records.id", ondelete="RESTRICT"), nullable=False)
+    dependent_record_id: Mapped[str] = mapped_column(ForeignKey("creative_asset_records.id", ondelete="RESTRICT"), nullable=False)
+    relationship_type: Mapped[str] = mapped_column(String(40), default="derived_from", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
