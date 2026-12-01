@@ -42,6 +42,28 @@ Scope: architecture and product research for the existing StoryForge modular mon
 | SAM 2 | [facebookresearch/sam2](https://github.com/facebookresearch/sam2) | Apache-2.0 code; model assets and downstream dependencies need separate review | Optional segmentation/masking adapter for VFX and image/video editing. |
 | Real-ESRGAN | [xinntao/Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) | BSD-3-Clause code; weights have separate terms | Optional image restoration/upscaling adapter with model provenance. |
 
+## Additional AI platform references reviewed — 2026-12-01
+
+These repositories were re-checked against their current public README and repository-level LICENSE files on 2026-12-01. The decisions below are deliberately selective: MASOUD Studio already has a private AI Gateway, persisted Task Manager, Production Orchestrator, Agent Manager and local media adapters. Adding a second platform for the same responsibility would increase complexity rather than improve the product.
+
+| Project | Repository | Verified repository-level license signal | Patterns worth learning | Decision for MASOUD Studio |
+|---|---|---|---|---|
+| InvokeAI | [invoke-ai/InvokeAI](https://github.com/invoke-ai/InvokeAI) | Apache-2.0 | Professional creative-engine UX, model and workflow management, canvas-oriented image creation, local-first visual production | Product/UX reference and optional external-engine candidate. Keep our existing project, asset, task and approval records authoritative; do not embed its application shell. Check model, extension and asset licenses separately. |
+| LangGraph | [langchain-ai/langgraph](https://github.com/langchain-ai/langgraph) | MIT | Explicit graph state, resumable execution, checkpointing, branching, interrupts and human-in-the-loop agent workflows | Architecture reference only for now. The existing persisted Production Orchestrator and Task Manager already own workflow state and approvals. Do not add a second orchestration runtime until a concrete workflow cannot be represented safely by the current engine. |
+| LiteLLM | [BerriAI/litellm](https://github.com/BerriAI/litellm) | MIT outside `litellm/enterprise/`; that directory has separate terms | Provider normalization, model routing/fallback patterns, usage and cost accounting, rate-limit handling and gateway observability | Study selected gateway patterns and test cases. Do not replace the current AI Gateway: its credential encryption, SSRF/DNS pinning, idempotency, usage ledger and local-provider boundary are already product-specific security controls. Any future dependency must pass a focused compatibility and security prototype. |
+| Open WebUI | [open-webui/open-webui](https://github.com/open-webui/open-webui) | Open WebUI License; includes a material branding-preservation condition, with prior components retaining their original licenses | Offline/self-hosted model access, local/cloud provider UX, knowledge and agent entry points | UX reference only. Do not embed, white-label, or copy its interface/code into MASOUD Studio under the current branding constraint without written permission or a separately reviewed license path. |
+| ComfyUI | [Comfy-Org/ComfyUI](https://github.com/Comfy-Org/ComfyUI) | GPL-3.0 | Node-graph generation, API-format workflows, model offload, reusable subgraphs and local execution | Continue using it as an optional external local engine through the existing loopback-only adapter and server-owned workflow packs. Do not copy GPL source into the Studio core. Check every custom node, checkpoint and model artifact independently. |
+
+### Concrete product decisions from this review
+
+1. **Preserve one orchestration system.** LangGraph's checkpoint/interrupt patterns are useful design references, but ProductionRun/ProductionStep, TaskDependency, task leases, append-only events and approval gates remain the only execution source of truth.
+2. **Keep one AI Gateway.** LiteLLM's broad provider coverage is a useful comparison set for future compatibility tests, not a reason to replace the current encrypted, SSRF-aware provider registry. Add providers through the existing adapter contract and test their request/response behavior.
+3. **Treat creative engines as replaceable adapters.** InvokeAI and ComfyUI may be evaluated as optional local engines; neither may own Studio projects, canonical assets, approvals or task state.
+4. **Build our own studio UX.** Learn from InvokeAI's professional creative workflow and Open WebUI's offline model UX, but retain MASOUD's React shell, visual identity, project context and privacy boundaries.
+5. **No dependency is approved by popularity alone.** A future adoption still requires an exact pinned revision, license/notice review (including models and extensions), security review, Windows/offline compatibility check, isolated prototype, tests and a rollback path.
+
+This review does not claim that LangGraph, LiteLLM, InvokeAI or Open WebUI have been installed or integrated. It records verified reference decisions so future implementation work does not repeat research or accidentally add duplicate infrastructure.
+
 ## Adoption priorities
 
 | Priority | Capability | Reference pattern | StoryForge implementation boundary |
