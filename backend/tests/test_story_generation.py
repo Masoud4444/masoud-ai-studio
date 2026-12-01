@@ -209,8 +209,13 @@ def test_apply_outline_persists_human_value_question_and_act_structure():
             if isinstance(item, StoryScene): self.scenes.append(item)
             else: self.revisions.append(item)
         def flush(self): pass
-        def execute(self, _statement):
-            story.version += 1
+        def execute(self, statement):
+            for column, expression in statement._values.items():
+                key = column.key
+                if key == "version":
+                    story.version += 1
+                elif key != "updated_at":
+                    setattr(story, key, getattr(expression, "value", expression))
             return SimpleNamespace(rowcount=1)
         def commit(self): pass
         def refresh(self, _item): pass

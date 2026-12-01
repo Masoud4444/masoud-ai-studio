@@ -553,7 +553,27 @@ def apply_story_scene_generation_task(
     )).all()) if location_ids else set()
     if known_characters != character_ids or known_locations != location_ids:
         raise HTTPException(status_code=422, detail={"code": "story_scenes_unknown_canonical_reference"})
-    from .story_engine import _bump, _payload
+    from .story_engine import _payload, _snapshot
+    next_status = "drafting" if story.status in {"development", "outlined"} else story.status
+    claimed_version = db.execute(
+        update(Story)
+        .where(Story.id == story_id, Story.version == payload.expected_version)
+        .values(
+            version=Story.version + 1,
+            status=next_status,
+            updated_at=datetime.now(timezone.utc),
+        )
+        .execution_options(synchronize_session=False)
+    )
+    if claimed_version.rowcount != 1:
+        db.rollback()
+        current = db.get(Story, story_id)
+        raise HTTPException(status_code=409, detail={
+            "code": "story_scenes_stale",
+            "current_version": current.version if current else None,
+        })
+    db.refresh(story)
+
     for offset, item in enumerate(proposal["scenes"], 1):
         beats = list(item["beats"])
         if item["emotional_turn"]:
@@ -581,9 +601,10 @@ def apply_story_scene_generation_task(
         StudioTask.id == task_id, StudioTask.result_json == task.result_json
     ).values(result_json=marked))
     if claimed.rowcount != 1:
+        db.rollback()
         raise HTTPException(status_code=409, detail={"code": "story_scenes_already_applied"})
     task.result_json = marked
-    story.status = "drafting" if story.status in {"development", "outlined"} else story.status
-    _bump(db, story, f"AI scene generation proposal applied · {len(proposal['scenes'])} scenes appended")
+    db.flush()
+    _snapshot(db, story, f"AI scene generation proposal applied · {len(proposal['scenes'])} scenes appended")
     db.commit()
     return _payload(db, story, True)

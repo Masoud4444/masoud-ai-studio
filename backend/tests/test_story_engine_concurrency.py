@@ -92,3 +92,61 @@ def test_scene_update_rejects_stale_writer_without_overwriting(story_db):
     assert current["scenes"][0]["title"] == "Revised opening"
     assert current["scenes"][0]["version"] == 2
     assert current["version"] == 3
+
+
+
+def test_ai_scene_proposal_apply_claims_story_version_and_is_one_time(story_db):
+    import json
+    from backend.app.models import StudioTask
+    from backend.app.story_generation import apply_story_scene_generation_task
+    from backend.app.story_schemas import StorySceneGenerationApply
+
+    db, story = story_db
+    proposal = {
+        "scenes": [{
+            "title": "The signal arrives",
+            "slugline": "INT. RADIO ROOM - NIGHT",
+            "summary": "A signal interrupts the quiet.",
+            "dramatic_purpose": "Introduce the inciting incident.",
+            "location_id": None,
+            "time_of_day": "night",
+            "character_ids": [],
+            "conflict": "The signal may expose a secret.",
+            "emotional_turn": "Curiosity becomes fear.",
+            "beats": ["Listen", "Recognize the voice"],
+            "continuity_notes": "",
+        }]
+    }
+    task = StudioTask(
+        id="scene-task-0000000000000000000000000000001",
+        project_id=story["project_id"],
+        task_type="story.generate_scenes",
+        status="succeeded",
+        payload_json=json.dumps({"story": {"story_id": story["id"], "story_version": 1}}),
+        result_json=json.dumps({
+            "story_id": story["id"],
+            "kind": "story_scenes_proposal",
+            "review_required": True,
+            "canonical_story_modified": False,
+            "proposal": proposal,
+        }),
+        request_hash="a" * 64,
+        idempotency_hash="b" * 64,
+    )
+    db.add(task)
+    db.commit()
+
+    applied = apply_story_scene_generation_task(
+        db, story["id"], task.id, StorySceneGenerationApply(expected_version=1)
+    )
+    assert applied["version"] == 2
+    assert applied["scene_count"] == 1
+    assert json.loads(db.get(StudioTask, task.id).result_json)["applied_at"]
+
+    with pytest.raises(HTTPException) as stale:
+        apply_story_scene_generation_task(
+            db, story["id"], task.id, StorySceneGenerationApply(expected_version=1)
+        )
+    assert stale.value.status_code == 409
+    assert stale.value.detail["code"] == "story_scenes_already_applied"
+    assert get_story(db, story["id"])["scene_count"] == 1

@@ -186,12 +186,8 @@ def reorder_scenes(db: Session, story_id: str, expected_story_version: int, scen
 
 
 def apply_outline_proposal(db: Session, story_id: str, expected_version: int, proposal: dict, commit: bool = True):
-    """Append a reviewed AI outline as scenes in one versioned story revision."""
+    """Append a reviewed AI outline as scenes in one atomic versioned revision."""
     story = _get(db, story_id)
-    if story.version != expected_version:
-        raise HTTPException(status_code=409, detail={
-            "code": "story_version_conflict", "current_version": story.version
-        })
     project = db.get(Project, story.project_id)
     if project is None or project.status != "active" or story.status in {"archived", "locked"}:
         raise HTTPException(status_code=409, detail={"code": "story_not_active"})
@@ -202,13 +198,34 @@ def apply_outline_proposal(db: Session, story_id: str, expected_version: int, pr
     if existing_count + len(proposal["scenes"]) > 500:
         raise HTTPException(status_code=409, detail={"code": "story_scene_limit_exceeded"})
 
-    story.logline = proposal["logline"]
-    story.synopsis = proposal["synopsis"]
-    story.central_question = proposal["central_question"]
-    story.human_value = proposal["human_value"]
-    story.act_structure_json = _dump(proposal["act_structure"])
+    values = {
+        "logline": proposal["logline"],
+        "synopsis": proposal["synopsis"],
+        "central_question": proposal["central_question"],
+        "human_value": proposal["human_value"],
+        "act_structure_json": _dump(proposal["act_structure"]),
+        "version": Story.version + 1,
+        "updated_at": _now(),
+    }
     if story.status == "development":
-        story.status = "outlined"
+        values["status"] = "outlined"
+
+    # Compare-and-swap in SQL prevents two proposals from applying to the
+    # same story version even when both requests passed an earlier read.
+    claimed = db.execute(
+        update(Story)
+        .where(Story.id == story_id, Story.version == expected_version)
+        .values(**values)
+        .execution_options(synchronize_session=False)
+    )
+    if claimed.rowcount != 1:
+        db.rollback()
+        current = db.get(Story, story_id)
+        raise HTTPException(status_code=409, detail={
+            "code": "story_version_conflict",
+            "current_version": current.version if current else None,
+        })
+    db.refresh(story)
 
     for offset, item in enumerate(proposal["scenes"], 1):
         db.add(StoryScene(
@@ -221,10 +238,9 @@ def apply_outline_proposal(db: Session, story_id: str, expected_version: int, pr
             beats_json=_dump(item.get("beats", [])),
         ))
 
-    _bump(db, story, f"AI outline proposal applied · {len(proposal['scenes'])} scenes appended")
+    db.flush()
+    _snapshot(db, story, f"AI outline proposal applied · {len(proposal['scenes'])} scenes appended")
     if commit:
         db.commit()
         db.refresh(story)
-    else:
-        db.flush()
     return _payload(db, story, True)
