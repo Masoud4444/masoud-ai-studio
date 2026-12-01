@@ -1,6 +1,6 @@
 # Creative Asset Lifecycle
 
-Status: **Backend v0.2 and unified project library UI implemented; dependency graph and broader production integration pending**
+Status: **Backend v0.4 and project library UI v0.3 implemented; broader production integration and recovery proof pending**
 Date: 2026-12-01
 
 ## Purpose
@@ -99,7 +99,7 @@ The initial implementation may expose focused screens in Assets, Characters & Wo
 - Project archive/restore must preserve all creative assets and their links.
 - Export/import should preserve IDs or stable mappings, version history, provenance and approval state.
 
-## Backend v0.3 delivered
+## Backend v0.4 delivered
 
 - Alembic migration `0023_creative_asset_lifecycle` adds versioned semantic records and append-only review events.
 - Existing project assets can be linked to project, story, character, location, prop, scene or storyboard shot owners after strict project/story ownership checks.
@@ -109,8 +109,12 @@ The initial implementation may expose focused screens in Assets, Characters & Wo
 - The original backend v0.1 slice passed the full backend suite: 230 passed, 1 warning on commit `4691f80` (run [46646844752](https://github.com/Masoud4444/masoud-ai-studio/actions/runs/46646844752)).
 - The storage detach path now checks semantic creative references and refuses to detach a project file that is still used by a registered reference. Regression coverage verifies the link remains present after the rejected request.
 - Backend tests and execution-artifact regression passed on commit `e446a6b` (run [46650196201](https://github.com/Masoud4444/masoud-ai-studio/actions/runs/46650196201), [46650196367](https://github.com/Masoud4444/masoud-ai-studio/actions/runs/46650196367)).
+- Migration `0024_creative_asset_dependencies` adds a project-scoped directed dependency graph between semantic creative records. The API rejects cross-project links, duplicate edges, self-links and cycles.
+- When an approved upstream reference is superseded, dependent draft/in-review/approved outputs are recursively marked `stale`, version-incremented and given review events. Stale records can be submitted for re-review.
+- Storyboard take approval/supersession also propagates stale status to dependent creative records.
+- Dependency-cycle and downstream-staleness regression tests passed in backend suite on `60167dc` (run [46653314543](https://github.com/Masoud4444/masoud-ai-studio/actions/runs/46653314543)).
 
-## UI v0.2 delivered
+## UI v0.3 delivered
 
 - Characters & Worlds now lists project image assets for the selected project and lets the operator attach one to a canonical character under a typed sheet category.
 - Initial categories include master, face, turnaround, expression, pose, wardrobe, color/material, animation, consistency and production guides.
@@ -125,8 +129,8 @@ The initial implementation may expose focused screens in Assets, Characters & Wo
 ## Remaining implementation sequence
 
 1. Add thumbnails, preview and side-by-side version comparison to the Character Model Sheets workspace.
-2. Add dependency links between source references and downstream storyboard/media records; flag downstream outputs for review when an approved source changes.
-3. Connect Storyboard takes, production outputs and task artifacts to shared library views without duplicating storage.
+2. Improve library filters, previews, side-by-side revision comparison and canonical entity pickers (rather than manual owner-ID entry).
+3. Connect remaining production outputs and task artifacts to shared library views without duplicating storage.
 4. Add end-to-end tests for backup/restore, project switching and persistence across application restart.
 
 ## Acceptance criteria
