@@ -6,6 +6,7 @@ from fastapi import HTTPException
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 from .models import CreativeAssetRecord, CreativeAssetReviewEvent, Story, StoryScene, ProjectAsset, Asset, StoryboardShot, StoryboardTake
+from .creative_assets import mark_downstream_creative_assets_stale
 from .storyboard_schemas import StoryboardShotCreate, StoryboardShotUpdate, StoryboardTakeCreate
 
 def _now(): return datetime.now(timezone.utc)
@@ -167,6 +168,9 @@ def _sync_take_library_review(db, story, shot, take, target_status, review_note=
                 previous.updated_at = _now()
                 db.add(CreativeAssetReviewEvent(record_id=previous.id, from_status=before,
                     to_status="superseded", review_note="Superseded by a newly approved storyboard take"))
+                mark_downstream_creative_assets_stale(
+                    db, previous.id, "An approved storyboard take was superseded"
+                )
     if record.status == target_status:
         return
     allowed = {
@@ -177,6 +181,10 @@ def _sync_take_library_review(db, story, shot, take, target_status, review_note=
     }
     if target_status not in allowed.get(record.status, set()):
         return
+    if target_status == "superseded":
+        mark_downstream_creative_assets_stale(
+            db, record.id, "An approved storyboard take was superseded"
+        )
     before = record.status
     record.status = target_status
     record.review_note = review_note
