@@ -1,0 +1,94 @@
+import pytest
+from fastapi import HTTPException
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from backend.app.database import Base
+from backend.app.models import Project
+from backend.app.story_engine import (
+    create_scene,
+    create_story,
+    get_story,
+    update_scene,
+    update_story,
+)
+from backend.app.story_schemas import (
+    StoryCreate,
+    StorySceneCreate,
+    StorySceneUpdate,
+    StoryUpdate,
+)
+
+
+@pytest.fixture
+def story_db():
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    Base.metadata.create_all(engine)
+    session_factory = sessionmaker(bind=engine, expire_on_commit=False)
+    with session_factory() as db:
+        project = Project(slug="story-engine-test", name="Story Engine Test")
+        db.add(project)
+        db.commit()
+        story = create_story(
+            db,
+            StoryCreate(project_id=project.id, title="Original story"),
+        )
+        yield db, story
+    engine.dispose()
+
+
+def test_story_update_rejects_stale_writer_without_overwriting(story_db):
+    db, story = story_db
+    updated = update_story(
+        db, story["id"], StoryUpdate(expected_version=1, title="New title")
+    )
+    assert updated["title"] == "New title"
+    assert updated["version"] == 2
+
+    with pytest.raises(HTTPException) as stale:
+        update_story(
+            db, story["id"], StoryUpdate(expected_version=1, title="Stale title")
+        )
+    assert stale.value.status_code == 409
+    assert stale.value.detail["code"] == "story_version_conflict"
+    current = get_story(db, story["id"])
+    assert current["title"] == "New title"
+    assert current["version"] == 2
+    assert [item["version"] for item in current["revisions"]] == [2, 1]
+
+
+def test_scene_update_rejects_stale_writer_without_overwriting(story_db):
+    db, story = story_db
+    created = create_scene(
+        db, story["id"], StorySceneCreate(title="Opening scene")
+    )
+    scene_id = created["scene"]["id"]
+
+    updated = update_scene(
+        db,
+        story["id"],
+        scene_id,
+        StorySceneUpdate(expected_version=1, title="Revised opening"),
+    )
+    assert updated["scene"]["title"] == "Revised opening"
+    assert updated["scene"]["version"] == 2
+    assert updated["story_version"] == 3
+
+    with pytest.raises(HTTPException) as stale:
+        update_scene(
+            db,
+            story["id"],
+            scene_id,
+            StorySceneUpdate(expected_version=1, title="Stale scene"),
+        )
+    assert stale.value.status_code == 409
+    assert stale.value.detail["code"] == "scene_version_conflict"
+    current = get_story(db, story["id"])
+    assert current["scenes"][0]["title"] == "Revised opening"
+    assert current["scenes"][0]["version"] == 2
+    assert current["version"] == 3
