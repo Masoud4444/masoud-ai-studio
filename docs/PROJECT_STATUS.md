@@ -9,7 +9,7 @@ Last updated: 2026-12-01
 - The installer remains unsigned and opens the UI in the system browser rather than a native Tauri window. The successful runner build does **not** prove installation or backup-restore acceptance on the user's own Windows PC.
 - Latest complete backend suite: **225 passed, 1 warning** on `06f89ee` [run 46616220154](https://github.com/Masoud4444/masoud-ai-studio/actions/runs/46616220154). Story outline generation regression passed on the same code commit [run 46616220133](https://github.com/Masoud4444/masoud-ai-studio/actions/runs/46616220133).
 - Latest successful frontend build: `4b5d387` [run 46613818982](https://github.com/Masoud4444/masoud-ai-studio/actions/runs/46613818982). Storyboard/take-review, backup, task-result, execution-routing, artifact and settings-diagnostics focused workflows passed on `f69b79a`.
-- The latest successful installer is on `a787f63` [run 46615602407](https://github.com/Masoud4444/masoud-ai-studio/actions/runs/46615602407); the newer installer on `06f89ee` was still running when this snapshot was written [run 46616220164](https://github.com/Masoud4444/masoud-ai-studio/actions/runs/46616220164).
+- The latest successful installer is on `06f89ee` [run 46616220164](https://github.com/Masoud4444/masoud-ai-studio/actions/runs/46616220164). All packaging and upload steps completed successfully.
 - The packaged build protects the credential key with Windows DPAPI. Authentication/authorization is still absent; keep the service on loopback and do not expose it to a LAN or the internet.
 - The Persian first-run guide is [docs/QUICK_START_FA.md](QUICK_START_FA.md); detailed installation, backup/restore and data relocation instructions are in [docs/INSTALLATION.md](INSTALLATION.md).
 
