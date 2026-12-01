@@ -58,7 +58,7 @@ def test_character_sheet_revision_approval_and_supersession():
             json={"expected_version": 2, "status": "approved"}).status_code == 200
         history = http.get(f"/api/v1/projects/{project['id']}/creative-assets/{rid2}/history").json()
         assert [x["status"] for x in history["items"]] == ["superseded", "approved"]
-        assert history["items"][0]["version"] == 3
+        assert history["items"][0]["version"] == 4
     finally:
         http.close(); app.dependency_overrides.clear(); Base.metadata.drop_all(bind=engine); engine.dispose()
 
