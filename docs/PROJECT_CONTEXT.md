@@ -29,6 +29,7 @@ Project Context is the shared, project-level creative brief for the local Studio
 - Stored in the dedicated `projects.context_json` column. Alembic revision `0021_project_context` adds it conditionally: the `0001` adoption baseline creates core tables from current metadata on fresh databases, while previously stamped databases need the additive column operation.
 - Read and written through the existing project endpoints; no parallel project or context service is introduced.
 - Updates use the existing project `expected_version` contract. Stale writes return HTTP 409.
+- Archive and restore accept an optional `expected_version`; the Studio UI always sends it. Stale lifecycle transitions return HTTP 409 with the current version. Repeating an already-applied transition is idempotent and does not increment the version. The optional body preserves compatibility with older local clients, but those clients do not receive stale-write protection for lifecycle transitions.
 - Unknown context fields and oversized lists/strings are rejected by Pydantic validation.
 - Existing projects receive an empty context object from the migration default; no existing project data is rewritten.
 
