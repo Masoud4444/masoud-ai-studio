@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from typing import Literal
 from uuid import uuid4
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, select, update
 from sqlalchemy.orm import Mapped, Session, mapped_column
 from .database import Base, get_db
@@ -62,12 +62,30 @@ class FactIn(BaseModel):
     value:str=Field(min_length=1,max_length=4000)
     transition_note:str|None=Field(default=None,max_length=4000)
     evidence_note:str|None=Field(default=None,max_length=4000)
+
+    @field_validator("subject_label", "attribute", "value")
+    @classmethod
+    def trim_required_text(cls, value: str) -> str:
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("Field cannot be blank")
+        return normalized
+
 class FactEdit(BaseModel):
     expected_version:int=Field(ge=1)
     value:str=Field(min_length=1,max_length=4000)
     transition_note:str|None=Field(default=None,max_length=4000)
     evidence_note:str|None=Field(default=None,max_length=4000)
     active:bool=True
+
+    @field_validator("value")
+    @classmethod
+    def trim_required_value(cls, value: str) -> str:
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("Value cannot be blank")
+        return normalized
+
 class IssueReview(BaseModel):
     status:Literal["accepted","dismissed","resolved"]
     reviewer_note:str|None=Field(default=None,max_length=4000)

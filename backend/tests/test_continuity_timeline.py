@@ -214,3 +214,26 @@ def test_continuity_fact_update_uses_atomic_expected_version():
             assert current.version == 2
     finally:
         engine.dispose()
+
+
+
+def test_continuity_fact_required_text_is_trimmed_and_rejects_whitespace():
+    import pytest
+    from pydantic import ValidationError
+    from backend.app.continuity import FactEdit, FactIn
+
+    with pytest.raises(ValidationError):
+        FactIn(
+            scene_id="s" * 36, subject_type="character", subject_label="Mira",
+            attribute="coat", value="   ",
+        )
+    with pytest.raises(ValidationError):
+        FactEdit(expected_version=1, value=" \t ")
+
+    fact = FactIn(
+        scene_id="s" * 36, subject_type="character", subject_label=" Mira ",
+        attribute=" coat ", value=" burgundy ",
+    )
+    assert fact.subject_label == "Mira"
+    assert fact.attribute == "coat"
+    assert fact.value == "burgundy"
