@@ -20,7 +20,7 @@ Project Context is the shared, project-level creative brief for the local Studio
 
 ## Persistence and API
 
-- Stored in the dedicated `projects.context_json` column, introduced by additive Alembic migration `0021_project_context`.
+- Stored in the dedicated `projects.context_json` column. Alembic revision `0021_project_context` adds it conditionally: the `0001` adoption baseline creates core tables from current metadata on fresh databases, while previously stamped databases need the additive column operation.
 - Read and written through the existing project endpoints; no parallel project or context service is introduced.
 - Updates use the existing project `expected_version` contract. Stale writes return HTTP 409.
 - Unknown context fields and oversized lists/strings are rejected by Pydantic validation.
