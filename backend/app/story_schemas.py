@@ -1,5 +1,5 @@
 from typing import Literal
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 StoryFormat = Literal["short_film", "feature_film", "series", "documentary", "animation", "novel", "short_story", "advertisement", "other"]
 StoryStatus = Literal["development", "outlined", "drafting", "review", "locked", "archived"]
@@ -9,9 +9,25 @@ class StoryAct(BaseModel):
     purpose: str = Field(min_length=1, max_length=2000)
     turning_point: str = Field(min_length=1, max_length=2000)
 
+    @field_validator("act", "purpose", "turning_point")
+    @classmethod
+    def trim_required_act_text(cls, value: str) -> str:
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("Value must contain non-whitespace characters")
+        return normalized
+
 class StoryCreate(BaseModel):
     project_id: str = Field(min_length=36, max_length=36)
     title: str = Field(min_length=1, max_length=240)
+
+    @field_validator("title")
+    @classmethod
+    def trim_title(cls, value: str) -> str:
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("Title must contain non-whitespace characters")
+        return normalized
     format: StoryFormat = "short_film"
     genre: str | None = Field(default=None, max_length=120)
     target_audience: str | None = Field(default=None, max_length=500)
@@ -38,6 +54,17 @@ class StoryUpdate(BaseModel):
     human_value: str | None = Field(default=None, max_length=3000)
     act_structure: list[StoryAct] | None = Field(default=None, max_length=8)
     status: StoryStatus | None = None
+
+    @field_validator("title")
+    @classmethod
+    def trim_optional_title(cls, value: str | None) -> str | None:
+        if value is None:
+            return value
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("Title must contain non-whitespace characters")
+        return normalized
+
     @model_validator(mode="after")
     def non_empty_update(self):
         if not (self.model_fields_set - {"expected_version", "change_note"}):
@@ -49,6 +76,14 @@ class StoryUpdate(BaseModel):
 
 class StorySceneCreate(BaseModel):
     title: str = Field(min_length=1, max_length=240)
+
+    @field_validator("title")
+    @classmethod
+    def trim_title(cls, value: str) -> str:
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("Title must contain non-whitespace characters")
+        return normalized
     slugline: str | None = Field(default=None, max_length=300)
     summary: str | None = Field(default=None, max_length=12000)
     dramatic_purpose: str | None = Field(default=None, max_length=1000)
@@ -68,6 +103,17 @@ class StorySceneUpdate(BaseModel):
     time_of_day: str | None = Field(default=None, max_length=80)
     beats: list[str] | None = Field(default=None, max_length=40)
     body: str | None = Field(default=None, max_length=50000)
+
+    @field_validator("title")
+    @classmethod
+    def trim_optional_title(cls, value: str | None) -> str | None:
+        if value is None:
+            return value
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("Title must contain non-whitespace characters")
+        return normalized
+
     @model_validator(mode="after")
     def non_empty_update(self):
         if not (self.model_fields_set - {"expected_version", "change_note"}):

@@ -2,7 +2,7 @@
 import json
 from datetime import datetime, timezone
 from fastapi import HTTPException
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 from .models import Project, Story, StoryRevision, StoryScene
 from .story_schemas import StoryCreate, StoryUpdate, StorySceneCreate, StorySceneUpdate
@@ -47,7 +47,17 @@ def _get(db, story_id):
     if story is None: raise HTTPException(status_code=404,detail={"code":"story_not_found"})
     return story
 def _bump(db, story, note):
-    story.version+=1; story.updated_at=_now(); _snapshot(db,story,note)
+    # Increment in SQL so concurrent scene/outline mutations cannot lose a
+    # story-version increment through two stale ORM instances.
+    db.flush()
+    db.execute(
+        update(Story)
+        .where(Story.id == story.id)
+        .values(version=Story.version + 1, updated_at=_now())
+        .execution_options(synchronize_session=False)
+    )
+    db.refresh(story)
+    _snapshot(db, story, note)
 
 def create_story(db:Session,payload:StoryCreate):
     project=db.get(Project,payload.project_id)
@@ -69,13 +79,34 @@ def list_stories(db:Session,project_id=None,limit=50,offset=0):
 def get_story(db:Session,story_id:str): return _payload(db,_get(db,story_id),True)
 def update_story(db:Session,story_id:str,payload:StoryUpdate):
     story=_get(db,story_id)
-    if story.version!=payload.expected_version: raise HTTPException(status_code=409,detail={"code":"story_version_conflict","current_version":story.version})
     values=payload.model_dump(exclude_unset=True,exclude={"expected_version","change_note"})
-    for key,value in values.items():
-        if key == "act_structure": story.act_structure_json = _dump([item.model_dump() for item in value])
-        else: setattr(story,key,value.strip() if key=="title" and isinstance(value,str) else value)
-    if not story.title.strip(): raise HTTPException(status_code=422,detail={"code":"story_title_required"})
-    _bump(db,story,payload.change_note or "Story dossier updated");db.commit();db.refresh(story)
+    if "title" in values and isinstance(values["title"], str):
+        values["title"] = values["title"].strip()
+        if not values["title"]:
+            raise HTTPException(status_code=422,detail={"code":"story_title_required"})
+    if "act_structure" in values:
+        values["act_structure_json"] = _dump([item.model_dump() for item in values.pop("act_structure")])
+    values["version"] = Story.version + 1
+    values["updated_at"] = _now()
+    # Compare-and-swap is part of the UPDATE itself. A Python read/check is
+    # insufficient when two editors submit the same expected version.
+    result=db.execute(
+        update(Story)
+        .where(Story.id == story_id, Story.version == payload.expected_version)
+        .values(**values)
+        .execution_options(synchronize_session=False)
+    )
+    if result.rowcount != 1:
+        db.rollback()
+        current=db.get(Story,story_id)
+        raise HTTPException(status_code=409,detail={
+            "code":"story_version_conflict",
+            "current_version":current.version if current else None,
+        })
+    db.refresh(story)
+    _snapshot(db,story,payload.change_note or "Story dossier updated")
+    db.commit()
+    db.refresh(story)
     return _payload(db,story,True)
 def create_scene(db:Session,story_id:str,payload:StorySceneCreate):
     story=_get(db,story_id);position=(db.scalar(select(func.max(StoryScene.position)).where(StoryScene.story_id==story_id)) or 0)+1
@@ -84,16 +115,41 @@ def create_scene(db:Session,story_id:str,payload:StorySceneCreate):
     db.add(scene);db.flush();_bump(db,story,f"Scene {position} created");db.commit();db.refresh(scene)
     return {"scene":_scene_data(scene),"story_version":story.version}
 def update_scene(db:Session,story_id:str,scene_id:str,payload:StorySceneUpdate):
-    story=_get(db,story_id);scene=db.scalar(select(StoryScene).where(StoryScene.id==scene_id,StoryScene.story_id==story_id))
-    if scene is None: raise HTTPException(status_code=404,detail={"code":"story_scene_not_found"})
-    if scene.version!=payload.expected_version: raise HTTPException(status_code=409,detail={"code":"scene_version_conflict","current_version":scene.version})
+    story=_get(db,story_id)
+    scene=db.scalar(select(StoryScene).where(StoryScene.id==scene_id,StoryScene.story_id==story_id))
+    if scene is None:
+        raise HTTPException(status_code=404,detail={"code":"story_scene_not_found"})
     values=payload.model_dump(exclude_unset=True,exclude={"expected_version","change_note"})
-    for key,value in values.items():
-        if key=="beats": scene.beats_json=_dump(value)
-        else: setattr(scene,key,value.strip() if key=="title" and isinstance(value,str) else value)
-    if not scene.title.strip(): raise HTTPException(status_code=422,detail={"code":"scene_title_required"})
-    scene.version+=1;scene.updated_at=_now();_bump(db,story,payload.change_note or f"Scene {scene.position} updated")
-    db.commit();db.refresh(scene);return {"scene":_scene_data(scene),"story_version":story.version}
+    if "title" in values and isinstance(values["title"],str):
+        values["title"]=values["title"].strip()
+        if not values["title"]:
+            raise HTTPException(status_code=422,detail={"code":"scene_title_required"})
+    if "beats" in values:
+        values["beats_json"]=_dump(values.pop("beats"))
+    values["version"]=StoryScene.version+1
+    values["updated_at"]=_now()
+    result=db.execute(
+        update(StoryScene)
+        .where(
+            StoryScene.id==scene_id,
+            StoryScene.story_id==story_id,
+            StoryScene.version==payload.expected_version,
+        )
+        .values(**values)
+        .execution_options(synchronize_session=False)
+    )
+    if result.rowcount != 1:
+        db.rollback()
+        current=db.get(StoryScene,scene_id)
+        raise HTTPException(status_code=409,detail={
+            "code":"scene_version_conflict",
+            "current_version":current.version if current and current.story_id==story_id else None,
+        })
+    db.refresh(scene)
+    _bump(db,story,payload.change_note or f"Scene {scene.position} updated")
+    db.commit()
+    db.refresh(scene)
+    return {"scene":_scene_data(scene),"story_version":story.version}
 def delete_scene(db:Session,story_id:str,scene_id:str):
     story=_get(db,story_id);scene=db.scalar(select(StoryScene).where(StoryScene.id==scene_id,StoryScene.story_id==story_id))
     if scene is None: raise HTTPException(status_code=404,detail={"code":"story_scene_not_found"})
