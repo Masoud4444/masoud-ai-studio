@@ -1,0 +1,119 @@
+# Creative Asset Lifecycle
+
+Status: **Architecture requirement recorded; implementation pending**
+Date: 2026-12-01
+
+## Purpose
+
+Every durable creative output in a Studio project must be saved, discoverable, connected to the entity it describes, versioned where it evolves, and included in backup/restore. Uploading a binary file is not enough: the Studio must preserve what the file represents, which project/story/entity it belongs to, whether it is a draft or approved reference, and which later version supersedes it.
+
+This design extends the existing local content-addressed Asset store. It must not create a second binary store or a parallel project system.
+
+## Existing foundations to reuse
+
+- `Asset` and `ProjectAsset`: immutable SHA-256-addressed binary storage and project ownership.
+- `Story`, `StoryScene`, `Character`, `Location`, story props and their version/revision records: canonical creative entities.
+- `StoryboardShot` and `StoryboardTake`: scene-linked shot plans, prompt snapshots, review states and asset references.
+- `TaskArtifact`, Task Manager and production runs: generated deliverables and execution provenance.
+- Existing backup/restore: SQLite plus content-addressed blobs.
+
+Do not copy binary files into character folders, storyboard folders, or per-feature stores. Those are logical views over shared stored assets.
+
+## Required asset families
+
+The library must support extensible typed categories, including:
+
+### Character visual packages
+- Master / character reference sheet
+- Face and detailed character sheet
+- Turnaround
+- Expression sheet
+- Pose sheet
+- Wardrobe / costume sheet
+- Color and material sheet
+- Animation / movement guide
+- Consistency guide
+- Production guide and rig/reference attachments
+
+Each character package belongs to one canonical Character record and one Story. It must support multiple versions and multiple files per sheet where appropriate. An approved sheet remains retrievable after a newer draft is created.
+
+### Other creative records
+- World and location design sheets, maps, architecture and environment concepts
+- Props and object reference sheets
+- Story and scene reference boards
+- Storyboard frames, shot takes, animatics and video outputs
+- Moodboards, visual research, lighting, palette and cinematography references
+- Audio, dialogue, voice references, music and sound effects
+- Scripts, outlines, production documents, prompts, exports and final deliverables
+
+The category registry must be extensible; adding a new creative asset type must not require a new binary storage implementation.
+
+## Semantic ownership and relationships
+
+A creative asset record must be scoped to a Project and may be linked to the appropriate canonical owner:
+- Story
+- Character
+- World location
+- Prop
+- Scene
+- Storyboard shot
+- Production run or task
+
+The backend must validate that every linked entity belongs to the same project/story scope. Cross-project or cross-story references must be rejected. Project-level references may have no narrower owner.
+
+One stored binary may have multiple logical references where that is intentional. Detaching one reference must never delete the blob while another project, take, task, research record or creative-asset reference still uses it.
+
+## Version, review and approval lifecycle
+
+A logical asset family (for example, a character's Expression Sheet) must support:
+- Draft / generated / in-review / approved / rejected / superseded / archived states.
+- Monotonic revision numbers within the owner + category family.
+- Immutable source file identity via Asset SHA-256.
+- Prompt, model/provider, seed, workflow, generation task and source/reference provenance where available.
+- Human review note, reviewer decision and timestamps.
+- Explicit supersession links; new drafts must not silently replace an approved reference.
+- Optimistic concurrency for edits and review transitions.
+- A clear current-approved pointer or equivalent constraint that prevents two competing current approvals for the same logical slot.
+
+A binary replacement creates a new immutable Asset record or reuses an identical hash; it never mutates an existing blob in place. Revisions and decisions remain queryable.
+
+## UI expectations
+
+The user should be able to:
+- Open a Project Library and filter by category, story, character, location, scene, shot, task and status.
+- Open a Character and see its complete visual package grouped by sheet type, with latest draft and current approved version clearly distinguished.
+- Open a Scene or Shot and see all references, storyboard frames, takes and generated outputs connected to it.
+- Compare versions, inspect provenance and approve/reject a candidate without losing prior work.
+- Reuse an existing project asset as a reference instead of uploading duplicate binaries.
+- Find all project deliverables from one place, even when they were created by different Studio workspaces.
+
+The initial implementation may expose focused screens in Assets, Characters & Worlds and Storyboard; the data model must still be shared.
+
+## Persistence, privacy and recovery
+
+- Metadata and relationships live in SQLite; binaries remain in the existing content-addressed local storage.
+- All creative records are project-scoped and remain private/local by default.
+- Backup includes all linked blobs and their metadata. Restore verifies hashes and reports missing/corrupt files.
+- No automatic garbage collection or destructive replacement is allowed until reference counting and a dry-run audit prove that a blob is unreferenced.
+- Project archive/restore must preserve all creative assets and their links.
+- Export/import should preserve IDs or stable mappings, version history, provenance and approval state.
+
+## Implementation sequence
+
+1. Add a migration and backend model for typed creative-asset links and versioned logical asset records, reusing `Asset` / `ProjectAsset`.
+2. Add strict ownership validation, optimistic updates, append-only review events and tests for stale writers, cross-story links, multiple references and safe detach.
+3. Expose project-scoped listing/filtering and character/scene/shot-specific asset endpoints.
+4. Add the Character Model Sheet workspace and connect the existing Characters & Worlds UI to it.
+5. Integrate Storyboard takes, production outputs and task artifacts into the shared library views without duplicating storage.
+6. Add end-to-end tests for backup/restore, project switching and persistence across application restart.
+
+## Acceptance criteria
+
+- Every sheet and deliverable can be saved, listed and retrieved after restart.
+- A Character's sheet package is grouped by canonical Character ID and sheet category, not merely filename.
+- Drafts never overwrite approved references; version history and review decisions survive restart and backup/restore.
+- A storyboard take remains connected to its Shot, Scene, Story and Project.
+- Reusing a file does not duplicate the binary; detaching one logical link does not destroy shared data.
+- Cross-project and cross-story attachment attempts fail safely.
+- Concurrent stale edits/reviews cannot overwrite the accepted version.
+- Tests prove that no creative record is silently lost by project archive, restore, backup or migration.
