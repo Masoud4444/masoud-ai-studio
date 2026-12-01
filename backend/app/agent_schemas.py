@@ -33,6 +33,7 @@ class AgentCreate(BaseModel):
 
 
 class AgentUpdate(BaseModel):
+    expected_version: int = Field(ge=1)
     name: str | None = Field(default=None, min_length=2, max_length=120)
     description: str | None = Field(default=None, max_length=2000)
     purpose: str | None = Field(default=None, min_length=5, max_length=500)

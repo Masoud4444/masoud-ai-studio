@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 from uuid import uuid4
 
 from fastapi import HTTPException
-from sqlalchemy import case, func, select
+from sqlalchemy import case, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -110,7 +110,11 @@ def update_agent(db: Session, agent_id: str, payload: AgentUpdate) -> dict:
         raise HTTPException(status_code=404, detail={"code": "agent_not_found"})
     if agent.status == "enabled":
         raise HTTPException(status_code=409, detail={"code": "disable_agent_before_editing"})
-    changes = payload.model_dump(exclude_unset=True)
+    if agent.version != payload.expected_version:
+        raise HTTPException(status_code=409, detail={
+            "code": "agent_version_conflict", "current_version": agent.version,
+        })
+    changes = payload.model_dump(exclude_unset=True, exclude={"expected_version"})
     if not changes:
         return _serialize(agent, db)
     provider_id = changes.get("provider_id", agent.provider_id)
@@ -125,11 +129,33 @@ def update_agent(db: Session, agent_id: str, payload: AgentUpdate) -> dict:
             raise HTTPException(status_code=422, detail={"code": "agent_model_not_registered"})
     if "permissions" in changes:
         changes["permissions_json"] = json.dumps(changes.pop("permissions"), ensure_ascii=False, allow_nan=False)
-    for key, value in changes.items():
-        setattr(agent, key, value.strip() if key in {"name", "purpose"} and isinstance(value, str) else value)
-    agent.version += 1
-    agent.updated_at = _now()
-    _event(db, agent.id, "agent_updated", {"version": agent.version, "fields": sorted(changes.keys())})
+    for key, value in list(changes.items()):
+        if key in {"name", "purpose"} and isinstance(value, str):
+            changes[key] = value.strip()
+
+    result = db.execute(
+        update(StudioAgent)
+        .where(
+            StudioAgent.id == agent_id,
+            StudioAgent.status != "enabled",
+            StudioAgent.version == payload.expected_version,
+        )
+        .values(**changes, version=StudioAgent.version + 1, updated_at=_now())
+        .execution_options(synchronize_session=False)
+    )
+    if result.rowcount != 1:
+        db.rollback()
+        current = db.get(StudioAgent, agent_id)
+        if current and current.status == "enabled":
+            raise HTTPException(status_code=409, detail={"code": "disable_agent_before_editing"})
+        raise HTTPException(status_code=409, detail={
+            "code": "agent_version_conflict",
+            "current_version": current.version if current else None,
+        })
+    db.refresh(agent)
+    _event(db, agent.id, "agent_updated", {
+        "version": agent.version, "fields": sorted(changes.keys()),
+    })
     db.commit()
     db.refresh(agent)
     return _serialize(agent, db)

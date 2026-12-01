@@ -72,7 +72,7 @@ def test_agent_enable_requires_registered_enabled_provider_and_model(db_session)
     assert enabled["status"] == "enabled"
     assert enabled["version"] == 2
     with pytest.raises(HTTPException) as exc2:
-        update_agent(db_session, created["id"], AgentUpdate(name="Changed Name"))
+        update_agent(db_session, created["id"], AgentUpdate(expected_version=2, name="Changed Name"))
     assert exc2.value.detail["code"] == "disable_agent_before_editing"
 
 
@@ -240,3 +240,27 @@ def test_agent_budget_settlement_is_idempotent_but_immutable(db_session):
     with pytest.raises(HTTPException) as conflict:
         settle_agent_budget_reservation(db_session, reservation["id"], 0.3)
     assert conflict.value.detail["code"] == "agent_budget_reservation_already_settled"
+
+
+
+def test_agent_update_requires_current_version_and_rejects_stale_edit(db_session):
+    created = create_draft(db_session)
+    updated = update_agent(
+        db_session,
+        created["id"],
+        AgentUpdate(expected_version=1, name="Revised Producer"),
+    )
+    assert updated["name"] == "Revised Producer"
+    assert updated["version"] == 2
+
+    with pytest.raises(HTTPException) as stale:
+        update_agent(
+            db_session,
+            created["id"],
+            AgentUpdate(expected_version=1, name="Stale Producer"),
+        )
+    assert stale.value.status_code == 409
+    assert stale.value.detail["code"] == "agent_version_conflict"
+    current = get_agent(db_session, created["id"])
+    assert current["name"] == "Revised Producer"
+    assert current["version"] == 2
