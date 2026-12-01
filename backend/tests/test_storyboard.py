@@ -60,3 +60,70 @@ def test_storyboard_offset_range_must_match_exact_excerpt():
 def test_storyboard_shot_update_requires_optimistic_version():
     with pytest.raises(ValidationError):
         StoryboardShotUpdate.model_validate({"title": "Updated shot"})
+
+
+
+def test_storyboard_titles_are_trimmed_and_reject_whitespace():
+    with pytest.raises(ValidationError):
+        StoryboardShotCreate.model_validate(_shot_payload(title="  "))
+    with pytest.raises(ValidationError):
+        StoryboardShotUpdate(expected_version=1, title=" \t ")
+
+    created = StoryboardShotCreate.model_validate(_shot_payload(title="  Close-up  "))
+    updated = StoryboardShotUpdate(expected_version=1, title="  Wide shot  ")
+    assert created.title == "Close-up"
+    assert updated.title == "Wide shot"
+
+
+def test_storyboard_shot_update_rejects_stale_writer_without_overwriting():
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+    from sqlalchemy.pool import StaticPool
+    from backend.app.database import Base
+    from backend.app.models import Project, Story, StoryScene, StoryboardShot
+    from backend.app.storyboard_engine import update_shot
+
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    Base.metadata.create_all(engine)
+    Session = sessionmaker(bind=engine, expire_on_commit=False)
+    try:
+        with Session() as db:
+            project = Project(slug="storyboard-cas-test", name="Storyboard CAS Test")
+            db.add(project)
+            db.flush()
+            story = Story(project_id=project.id, title="Storyboard story")
+            db.add(story)
+            db.flush()
+            scene = StoryScene(story_id=story.id, position=1, title="Opening", body="Mira opens the door.")
+            db.add(scene)
+            db.flush()
+            shot = StoryboardShot(
+                story_id=story.id, scene_id=scene.id, position=1,
+                title="Doorway reveal", source_excerpt="Mira opens the door.",
+            )
+            db.add(shot)
+            db.commit()
+
+            updated = update_shot(
+                db, story.id, shot.id,
+                StoryboardShotUpdate(expected_version=1, title="Revised doorway"),
+            )
+            assert updated["title"] == "Revised doorway"
+            assert updated["version"] == 2
+
+            with pytest.raises(HTTPException) as stale:
+                update_shot(
+                    db, story.id, shot.id,
+                    StoryboardShotUpdate(expected_version=1, title="Stale overwrite"),
+                )
+            assert stale.value.status_code == 409
+            assert stale.value.detail["code"] == "storyboard_shot_version_conflict"
+            current = db.get(StoryboardShot, shot.id)
+            assert current.title == "Revised doorway"
+            assert current.version == 2
+    finally:
+        engine.dispose()

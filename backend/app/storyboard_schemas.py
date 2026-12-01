@@ -25,6 +25,14 @@ class StoryboardShotCreate(BaseModel):
     continuity_notes: str | None = Field(default=None, max_length=4000)
     entity_refs: list[str] = Field(default_factory=list, max_length=100)
 
+    @field_validator("title")
+    @classmethod
+    def trim_required_title(cls, value: str) -> str:
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("Title must contain non-whitespace characters")
+        return normalized
+
     @model_validator(mode="after")
     def valid_source_range(self):
         if (self.source_start is None) != (self.source_end is None):
@@ -52,6 +60,16 @@ class StoryboardShotUpdate(BaseModel):
     source_end: int | None = Field(default=None, ge=0)
     continuity_notes: str | None = Field(default=None, max_length=4000)
     entity_refs: list[str] | None = Field(default=None, max_length=100)
+
+    @field_validator("title")
+    @classmethod
+    def trim_optional_title(cls, value: str | None) -> str | None:
+        if value is None:
+            return value
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("Title must contain non-whitespace characters")
+        return normalized
 
     @model_validator(mode="after")
     def non_empty_update(self):

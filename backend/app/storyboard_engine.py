@@ -3,7 +3,7 @@ import json
 from datetime import datetime, timezone
 from uuid import uuid4
 from fastapi import HTTPException
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 from .models import Story, StoryScene, ProjectAsset, Asset, StoryboardShot, StoryboardTake
 from .storyboard_schemas import StoryboardShotCreate, StoryboardShotUpdate, StoryboardTakeCreate
@@ -73,19 +73,44 @@ def create_shot(db:Session,story_id:str,payload:StoryboardShotCreate):
 def update_shot(db:Session,story_id:str,shot_id:str,payload:StoryboardShotUpdate):
     _story(db,story_id)
     shot=db.scalar(select(StoryboardShot).where(StoryboardShot.id==shot_id,StoryboardShot.story_id==story_id))
-    if shot is None: raise HTTPException(404,detail={"code":"storyboard_shot_not_found"})
-    if shot.version!=payload.expected_version: raise HTTPException(409,detail={"code":"storyboard_shot_version_conflict","current_version":shot.version})
+    if shot is None:
+        raise HTTPException(404,detail={"code":"storyboard_shot_not_found"})
     values=payload.model_dump(exclude_unset=True,exclude={"expected_version"})
+    if "title" in values:
+        values["title"]=values["title"].strip()
+        if not values["title"]:
+            raise HTTPException(422,detail={"code":"storyboard_title_required"})
     if any(key in values for key in ("source_excerpt","source_start","source_end")):
         scene=_scene(db,story_id,shot.scene_id)
         _validate_evidence(scene,values.get("source_excerpt",shot.source_excerpt),
             values.get("source_start",shot.source_start),values.get("source_end",shot.source_end))
-    if "entity_refs" in values: shot.entity_refs_json=_json(values.pop("entity_refs"))
-    for key,value in values.items(): setattr(shot,key,value)
-    shot.version+=1;shot.updated_at=_now()
-    # An edit invalidates approval so approval always applies to the current shot version.
-    shot.approved_take_id=None
-    db.commit();db.refresh(shot);return _shot_data(db,shot)
+    if "entity_refs" in values:
+        values["entity_refs_json"]=_json(values.pop("entity_refs"))
+    values["version"]=StoryboardShot.version+1
+    values["updated_at"]=_now()
+    # Editing a shot invalidates approval and uses an atomic compare-and-swap
+    # so two editors cannot both overwrite the same expected version.
+    values["approved_take_id"]=None
+    result=db.execute(
+        update(StoryboardShot)
+        .where(
+            StoryboardShot.id==shot_id,
+            StoryboardShot.story_id==story_id,
+            StoryboardShot.version==payload.expected_version,
+        )
+        .values(**values)
+        .execution_options(synchronize_session=False)
+    )
+    if result.rowcount != 1:
+        db.rollback()
+        current=db.get(StoryboardShot,shot_id)
+        raise HTTPException(409,detail={
+            "code":"storyboard_shot_version_conflict",
+            "current_version":current.version if current and current.story_id==story_id else None,
+        })
+    db.commit()
+    db.refresh(shot)
+    return _shot_data(db,shot)
 
 def reorder_shots(db:Session,story_id:str,scene_id:str,expected_story_version:int,shot_ids:list[str]):
     story=_story(db,story_id);_scene(db,story_id,scene_id)
