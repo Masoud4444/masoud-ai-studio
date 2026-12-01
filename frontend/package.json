@@ -21,6 +21,6 @@
     "@types/react-dom": "^18.3.5"
   },
   "overrides": {
-    "rollup": "4.69.1"
+    "rollup": "4.69.0"
   }
 }
