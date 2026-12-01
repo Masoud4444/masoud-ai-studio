@@ -197,3 +197,28 @@ def test_media_workflow_entry_includes_clip_vision_model():
     pack = load_video_workflow_pack("wan2.1-i2v-basic-v1")
     entry = _entry(pack, "wan2.1-i2v-basic-v1", "image_to_video")
     assert "clip_vision_h.safetensors" in entry["required_models"]
+
+
+def test_generated_storyboard_take_builds_persistent_semantic_library_record():
+    from types import SimpleNamespace
+    from backend.app.storyboard_media import build_take_creative_asset_record
+
+    story = SimpleNamespace(id="story-1", project_id="project-1")
+    shot = SimpleNamespace(id="shot-1", title="Opening close-up")
+    take = SimpleNamespace(
+        id="take-1", asset_id="asset-1", take_number=3, asset_sha256="a" * 64,
+        engine_key="comfyui", engine_job_id="remote-job-7",
+        prompt_snapshot="A cinematic close-up in winter",
+        generation_metadata_json=json.dumps({"workflow_id": "checkpoint-basic-v1", "seed": 42}),
+    )
+    record = build_take_creative_asset_record(story, shot, take, revision=3)
+    provenance = json.loads(record.provenance_json)
+    assert record.project_id == "project-1"
+    assert record.story_id == "story-1"
+    assert record.owner_type == "shot" and record.owner_id == "shot-1"
+    assert record.category == "storyboard_take" and record.revision == 3
+    assert record.status == "draft"
+    assert record.prompt_snapshot == take.prompt_snapshot
+    assert provenance["take_id"] == "take-1"
+    assert provenance["engine_job_id"] == "remote-job-7"
+    assert provenance["generation_metadata"]["seed"] == 42

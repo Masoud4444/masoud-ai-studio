@@ -16,7 +16,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from .ai_gateway import validate_provider_url, _resolve_provider_addresses, _PinnedResolver
-from .models import Project, Story, StoryScene, StoryboardShot, StoryboardTake
+from .models import CreativeAssetRecord, Project, Story, StoryScene, StoryboardShot, StoryboardTake
 from .storage import ingest_generated_bytes
 from .task_manager import create_task, update_task_execution
 from .storyboard_schemas import StoryboardImageTaskCreate
@@ -194,6 +194,25 @@ def create_storyboard_image_task(db: Session, story_id: str, shot_id: str,
         max_attempts=2,
     )
 
+
+def build_take_creative_asset_record(story, shot, take, revision: int) -> CreativeAssetRecord:
+    """Create the semantic library record for a generated storyboard take."""
+    metadata = json.loads(take.generation_metadata_json or "{}")
+    return CreativeAssetRecord(
+        project_id=story.project_id, asset_id=take.asset_id, story_id=story.id,
+        owner_type="shot", owner_id=shot.id, category="storyboard_take",
+        title=f"{shot.title} — Take {take.take_number}",
+        description="Generated storyboard take; review and approve before downstream use.",
+        revision=revision, status="draft", prompt_snapshot=take.prompt_snapshot,
+        provenance_json=json.dumps({
+            "source": "storyboard.generate_image", "take_id": take.id,
+            "take_number": take.take_number, "engine": take.engine_key,
+            "engine_job_id": take.engine_job_id, "asset_sha256": take.asset_sha256,
+            "generation_metadata": metadata,
+        }, ensure_ascii=False, sort_keys=True, separators=(",", ":")),
+    )
+
+
 def build_storyboard_image_handler(session_factory: sessionmaker):
     def handle(payload: dict) -> dict:
         meta = payload.get("_studio_task") or {}
@@ -248,11 +267,22 @@ def build_storyboard_image_handler(session_factory: sessionmaker):
                 created_at=datetime.now(timezone.utc),
             )
             db.add(take)
+            db.flush()
+            library_revision = (db.scalar(select(func.max(CreativeAssetRecord.revision)).where(
+                CreativeAssetRecord.project_id == story.project_id,
+                CreativeAssetRecord.owner_type == "shot",
+                CreativeAssetRecord.owner_id == shot.id,
+                CreativeAssetRecord.category == "storyboard_take",
+            )) or 0) + 1
+            creative_record = build_take_creative_asset_record(story, shot, take, library_revision)
+            db.add(creative_record)
             db.commit()
             db.refresh(take)
+            db.refresh(creative_record)
             return {
                 "kind": "storyboard_image_take", "story_id": story.id, "shot_id": shot.id,
-                "take_id": take.id, "take_number": take.take_number, "asset_id": asset.id,
+                "take_id": take.id, "creative_asset_record_id": creative_record.id,
+                "take_number": take.take_number, "asset_id": asset.id,
                 "asset_sha256": asset.sha256, "mime_type": asset.mime_type,
                 "engine": "comfyui", "engine_job_id": remote_id,
                 "review_required": True, "approved": False,
