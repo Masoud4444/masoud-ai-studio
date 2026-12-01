@@ -154,3 +154,63 @@ def test_timeline_event_inputs_trim_required_text():
     assert created.title == "Arrival"
     assert created.event_type == "STORY_EVENT"
     assert edited.title == "Departure"
+
+
+
+def test_continuity_fact_update_uses_atomic_expected_version():
+    import pytest
+    from fastapi import HTTPException
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+    from sqlalchemy.pool import StaticPool
+
+    from backend.app.database import Base
+    from backend.app.models import Project, Story, StoryScene
+    from backend.app.continuity import ContinuityFact, FactEdit, update_fact
+
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    Base.metadata.create_all(engine)
+    Session = sessionmaker(bind=engine, expire_on_commit=False)
+    try:
+        with Session() as db:
+            project = Project(slug="continuity-cas-test", name="Continuity CAS Test")
+            db.add(project)
+            db.flush()
+            story = Story(project_id=project.id, title="Continuity story")
+            db.add(story)
+            db.flush()
+            scene = StoryScene(story_id=story.id, position=1, title="Opening")
+            db.add(scene)
+            db.flush()
+            fact = ContinuityFact(
+                story_id=story.id, scene_id=scene.id, subject_type="character",
+                subject_label="Mira", attribute="coat", value="burgundy",
+            )
+            db.add(fact)
+            db.commit()
+
+            updated = update_fact(
+                story.id, fact.id,
+                FactEdit(expected_version=1, value="teal"),
+                db,
+            )
+            assert updated["value"] == "teal"
+            assert updated["version"] == 2
+
+            with pytest.raises(HTTPException) as stale:
+                update_fact(
+                    story.id, fact.id,
+                    FactEdit(expected_version=1, value="red"),
+                    db,
+                )
+            assert stale.value.status_code == 409
+            assert stale.value.detail["code"] == "continuity_fact_version_conflict"
+            current = db.get(ContinuityFact, fact.id)
+            assert current.value == "teal"
+            assert current.version == 2
+    finally:
+        engine.dispose()

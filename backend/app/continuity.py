@@ -6,7 +6,7 @@ from typing import Literal
 from uuid import uuid4
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, select
+from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, select, update
 from sqlalchemy.orm import Mapped, Session, mapped_column
 from .database import Base, get_db
 from .models import Story, StoryScene
@@ -112,11 +112,37 @@ def create_fact(sid:str,p:FactIn,db:Session=Depends(get_db)):
     db.add(x);db.commit();db.refresh(x);return _fact_out(x)
 @router.patch("/facts/{fact_id}")
 def update_fact(sid:str,fact_id:str,p:FactEdit,db:Session=Depends(get_db)):
-    _story(db,sid);x=db.get(ContinuityFact,fact_id)
-    if not x or x.story_id!=sid: raise HTTPException(404,detail={"code":"continuity_fact_not_found"})
-    if x.version!=p.expected_version: raise HTTPException(409,detail={"code":"continuity_fact_version_conflict","current_version":x.version})
-    x.value=p.value.strip();x.transition_note=p.transition_note;x.evidence_note=p.evidence_note;x.active=p.active;x.version+=1;x.updated_at=_now()
-    db.commit();db.refresh(x);return _fact_out(x)
+    _story(db,sid)
+    x=db.get(ContinuityFact,fact_id)
+    if not x or x.story_id!=sid:
+        raise HTTPException(404,detail={"code":"continuity_fact_not_found"})
+    result=db.execute(
+        update(ContinuityFact)
+        .where(
+            ContinuityFact.id==fact_id,
+            ContinuityFact.story_id==sid,
+            ContinuityFact.version==p.expected_version,
+        )
+        .values(
+            value=p.value.strip(),
+            transition_note=p.transition_note,
+            evidence_note=p.evidence_note,
+            active=p.active,
+            version=ContinuityFact.version+1,
+            updated_at=_now(),
+        )
+        .execution_options(synchronize_session=False)
+    )
+    if result.rowcount != 1:
+        db.rollback()
+        current=db.get(ContinuityFact,fact_id)
+        raise HTTPException(409,detail={
+            "code":"continuity_fact_version_conflict",
+            "current_version":current.version if current and current.story_id==sid else None,
+        })
+    db.commit()
+    db.refresh(x)
+    return _fact_out(x)
 @router.get("/issues")
 def list_issues(sid:str,status:Literal["open","accepted","dismissed","resolved"]|None=None,db:Session=Depends(get_db)):
     _story(db,sid);q=select(ContinuityIssue).where(ContinuityIssue.story_id==sid)
