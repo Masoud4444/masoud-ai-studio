@@ -137,7 +137,7 @@ def _story_for_owner(db: Session, project_id: str, owner_type: str, owner_id: st
 def _out(db: Session, row: CreativeAssetRecord):
     asset = db.get(Asset, row.asset_id)
     return {"id": row.id, "project_id": row.project_id, "asset_id": row.asset_id,
-            "asset_sha256": asset.sha256 if asset else None, "owner_type": row.owner_type,
+            "asset_sha256": asset.sha256 if asset else None, "asset_mime_type": asset.mime_type if asset else None, "owner_type": row.owner_type,
             "owner_id": row.owner_id, "story_id": row.story_id, "category": row.category,
             "title": row.title, "description": row.description, "revision": row.revision,
             "status": row.status, "prompt_snapshot": row.prompt_snapshot,
