@@ -137,22 +137,81 @@ def create_take(db:Session,story_id:str,shot_id:str,payload:StoryboardTakeCreate
       generation_metadata_json=_json(payload.generation_metadata),status="generated")
     db.add(take);db.commit();db.refresh(take);return _shot_data(db,shot)
 
-def review_take(db:Session,story_id:str,shot_id:str,take_id:str,status:str,review_note:str|None):
+def review_take(
+    db:Session,story_id:str,shot_id:str,take_id:str,status:str,
+    review_note:str|None,expected_version:int,
+):
     _story(db,story_id)
-    shot=db.scalar(select(StoryboardShot).where(StoryboardShot.id==shot_id,StoryboardShot.story_id==story_id))
-    if shot is None: raise HTTPException(404,detail={"code":"storyboard_shot_not_found"})
-    take=db.scalar(select(StoryboardTake).where(StoryboardTake.id==take_id,StoryboardTake.shot_id==shot_id))
-    if take is None: raise HTTPException(404,detail={"code":"storyboard_take_not_found"})
+    shot=db.scalar(select(StoryboardShot).where(
+        StoryboardShot.id==shot_id,StoryboardShot.story_id==story_id
+    ))
+    if shot is None:
+        raise HTTPException(404,detail={"code":"storyboard_shot_not_found"})
+    take=db.scalar(select(StoryboardTake).where(
+        StoryboardTake.id==take_id,StoryboardTake.shot_id==shot_id
+    ))
+    if take is None:
+        raise HTTPException(404,detail={"code":"storyboard_take_not_found"})
+    if status=="approved" and take.status not in ("selected","approved"):
+        raise HTTPException(409,detail={"code":"take_must_be_selected_before_approval"})
+    if status=="selected" and take.status=="rejected":
+        raise HTTPException(409,detail={"code":"rejected_take_cannot_be_selected"})
+
+    approved_take_id=shot.approved_take_id
+    if status in ("selected","approved"):
+        approved_take_id=take.id if status=="approved" else None
+    elif status=="rejected" and approved_take_id==take.id:
+        approved_take_id=None
+
+    # The shot version serializes all review transitions for its takes. Only
+    # one reviewer can change selection/approval from a given version.
+    result=db.execute(
+        update(StoryboardShot)
+        .where(
+            StoryboardShot.id==shot_id,
+            StoryboardShot.story_id==story_id,
+            StoryboardShot.version==expected_version,
+        )
+        .values(
+            approved_take_id=approved_take_id,
+            version=StoryboardShot.version+1,
+            updated_at=_now(),
+        )
+        .execution_options(synchronize_session=False)
+    )
+    if result.rowcount != 1:
+        db.rollback()
+        current=db.get(StoryboardShot,shot_id)
+        raise HTTPException(409,detail={
+            "code":"storyboard_shot_version_conflict",
+            "current_version":current.version if current and current.story_id==story_id else None,
+        })
+
     if status=="approved":
-        if take.status not in ("selected","approved"): raise HTTPException(409,detail={"code":"take_must_be_selected_before_approval"})
-        db.query(StoryboardTake).filter(StoryboardTake.shot_id==shot_id,StoryboardTake.id!=take_id,StoryboardTake.status=="approved").update({"status":"generated"},synchronize_session=False)
-        shot.approved_take_id=take.id;take.status="approved"
+        db.execute(
+            update(StoryboardTake)
+            .where(
+                StoryboardTake.shot_id==shot_id,
+                StoryboardTake.id!=take_id,
+                StoryboardTake.status=="approved",
+            )
+            .values(status="generated")
+        )
     elif status=="selected":
-        shot.approved_take_id=None
-        db.query(StoryboardTake).filter(StoryboardTake.shot_id==shot_id,StoryboardTake.id!=take_id,StoryboardTake.status.in_([ "selected", "approved" ])).update({"status":"generated"},synchronize_session=False)
-        take.status="selected"
-    else:
-        if shot.approved_take_id==take.id: shot.approved_take_id=None
-        take.status="rejected"
-    take.review_note=review_note;shot.version+=1;shot.updated_at=_now()
-    db.commit();db.refresh(shot);return _shot_data(db,shot)
+        db.execute(
+            update(StoryboardTake)
+            .where(
+                StoryboardTake.shot_id==shot_id,
+                StoryboardTake.id!=take_id,
+                StoryboardTake.status.in_(["selected","approved"]),
+            )
+            .values(status="generated")
+        )
+    db.execute(
+        update(StoryboardTake)
+        .where(StoryboardTake.id==take_id,StoryboardTake.shot_id==shot_id)
+        .values(status=status,review_note=review_note)
+    )
+    db.commit()
+    db.refresh(shot)
+    return _shot_data(db,shot)

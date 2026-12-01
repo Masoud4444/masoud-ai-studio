@@ -123,12 +123,24 @@ def test_storyboard_take_must_reference_project_asset_and_be_reviewed(client):
     assert take["status"] == "generated"
 
     take_review_url = f"{take_url}/{take['id']}"
-    premature_approval = client.patch(take_review_url, json={"status": "approved"})
+    premature_approval = client.patch(
+        take_review_url, json={"expected_version": 1, "status": "approved"}
+    )
     assert premature_approval.status_code == 409
 
-    selected = client.patch(take_review_url, json={"status": "selected", "review_note": "Best framing"})
+    selected = client.patch(
+        take_review_url,
+        json={"expected_version": 1, "status": "selected", "review_note": "Best framing"},
+    )
     assert selected.status_code == 200
-    approved = client.patch(take_review_url, json={"status": "approved"})
+    stale_review = client.patch(
+        take_review_url, json={"expected_version": 1, "status": "rejected"}
+    )
+    assert stale_review.status_code == 409
+    assert stale_review.json()["detail"]["code"] == "storyboard_shot_version_conflict"
+    approved = client.patch(
+        take_review_url, json={"expected_version": 2, "status": "approved"}
+    )
     assert approved.status_code == 200
     assert approved.json()["approved_take_id"] == take["id"]
     assert approved.json()["takes"][0]["status"] == "approved"

@@ -7,7 +7,7 @@ Storyboard shots are linked to an existing story scene and retain a verbatim evi
 ## Editing integrity
 
 - Shot edits require `expected_version` and enforce it in the SQL UPDATE predicate. Stale or concurrent edits return HTTP 409.
-- Shot titles are trimmed and whitespace-only titles are rejected.
+- Shot titles are trimmed and whitespace-only titles are rejected. Take selection, approval and rejection are also bound to the shot's expected version, serializing review decisions and preventing stale reviewers from approving or rejecting an outdated take.
 - Every shot retains its source excerpt and optional exact source offsets.
 - Image/video generation is task-backed and requires a compatible configured ComfyUI workflow. Generated media remains a take for human review.
 - Animatic export uses approved takes only; stale or unapproved takes are excluded.

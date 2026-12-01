@@ -93,6 +93,7 @@ class StoryboardTakeCreate(BaseModel):
     generation_metadata: dict = Field(default_factory=dict)
 
 class StoryboardTakeReview(BaseModel):
+    expected_version: int = Field(ge=1)
     status: Literal["selected", "approved", "rejected"]
     review_note: str | None = Field(default=None, max_length=2000)
 

@@ -751,7 +751,7 @@ function StoryboardPanel({storyId,storyVersion,projectId,scenes}:{storyId:string
  async function reviewTake(shot:StoryboardShotRecord,take:StoryboardTakeRecord,status:"selected"|"approved"|"rejected"){
   setBusy(true);setError("");setNotice("");
   try{
-   await api(`/api/v1/stories/${storyId}/storyboard/shots/${shot.id}/takes/${take.id}`,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({status})});
+   await api(`/api/v1/stories/${storyId}/storyboard/shots/${shot.id}/takes/${take.id}`,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({expected_version:shot.version,status})});
    setNotice(status==="approved"?"Take approved for this shot.":status==="selected"?"Take selected for review.":"Take rejected.");await loadShots();
   }catch(e){setError(e instanceof Error?e.message:"Could not update take review");}
   finally{setBusy(false);}

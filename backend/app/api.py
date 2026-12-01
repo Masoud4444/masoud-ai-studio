@@ -916,4 +916,4 @@ def post_storyboard_take(story_id: str, shot_id: str, payload: StoryboardTakeCre
 
 @router.patch("/stories/{story_id}/storyboard/shots/{shot_id}/takes/{take_id}")
 def patch_storyboard_take(story_id: str, shot_id: str, take_id: str, payload: StoryboardTakeReview, db: Session = Depends(get_db)):
-    return review_take(db, story_id, shot_id, take_id, payload.status, payload.review_note)
+    return review_take(db, story_id, shot_id, take_id, payload.status, payload.review_note, payload.expected_version)
