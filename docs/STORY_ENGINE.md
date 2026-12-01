@@ -11,7 +11,7 @@ The Story Engine stores versioned story dossiers, ordered scenes, immutable revi
 - Scene changes increment the parent story version atomically, preserving a monotonic version for the story dossier and its revision history.
 - Required story, scene, and act titles/text are trimmed; whitespace-only values are rejected at schema validation.
 - Reordering requires the expected story version and an exact permutation of all scene IDs.
-- AI outline application checks the story version and appends the proposed scenes as one versioned revision. Generated content remains review-only until explicitly applied.
+- AI outline and scene-generation application claim the story version with an atomic SQL compare-and-swap before appending scenes. The task's one-time applied marker and story revision are committed in the same transaction. Generated content remains review-only until explicitly applied.
 
 ## Limits and acceptance
 
