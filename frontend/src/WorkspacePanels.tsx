@@ -63,6 +63,48 @@ export function ResearchPanel({projects,selectedProjectId,onProjectChange,onEdit
  const [searchText,setSearchText]=useState(""),[searchResults,setSearchResults]=useState<ResearchSearchResponse|null>(null),[searchBusy,setSearchBusy]=useState(false);
  const [loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
 
+ const [assessmentDrafts,setAssessmentDrafts]=useState<Record<string,SourceAssessment>>({});
+
+ function assessmentFor(source:ResearchSource):SourceAssessment {
+  return assessmentDrafts[source.id]??source.assessment??EMPTY_SOURCE_ASSESSMENT;
+ }
+
+ function updateAssessment<K extends keyof SourceAssessment>(source:ResearchSource,field:K,value:SourceAssessment[K]) {
+  setAssessmentDrafts(previous=>({
+   ...previous,
+   [source.id]:{...(previous[source.id]??source.assessment??EMPTY_SOURCE_ASSESSMENT),[field]:value}
+  }));
+ }
+
+ async function saveAssessment(e:FormEvent<HTMLFormElement>,source:ResearchSource) {
+  e.preventDefault();
+  setBusy(true);setError("");setNotice("");
+  try {
+   const updated=await api<ResearchSource>("/api/v1/research/sources/"+source.id+"/assessment",{
+    method:"PATCH",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({expected_version:source.assessment_version,assessment:assessmentFor(source)})
+   });
+   setSources(previous=>previous.map(item=>item.id===updated.id?updated:item));
+   setAssessmentDrafts(previous=>({...previous,[updated.id]:updated.assessment}));
+   setNotice("Source assessment saved as version "+updated.assessment_version+".");
+  }catch(e) {
+   if(e instanceof Error&&e.message==="research_assessment_version_conflict") {
+    try {
+     const latest=await api<ResearchSource>("/api/v1/research/sources/"+source.id);
+     setSources(previous=>previous.map(item=>item.id===latest.id?latest:item));
+     setError("This assessment changed elsewhere. The latest version was loaded; your draft is preserved. Review it and save again.");
+    }catch {
+     setError("This assessment changed elsewhere. Your draft is preserved, but the latest version could not be loaded. Refresh before saving again.");
+    }
+   } else {
+    setError(e instanceof Error?e.message:"Could not save source assessment");
+   }
+  }finally {
+   setBusy(false);
+  }
+ }
+
  async function load(){
   setLoading(true);setError("");
   try{
