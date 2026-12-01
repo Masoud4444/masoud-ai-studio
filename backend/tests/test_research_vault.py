@@ -242,12 +242,22 @@ def test_source_assessment_is_human_reviewed_versioned_and_audited(db_session):
         ResearchEvent.event_type == "source_assessment_updated",
     )).first() is not None
 
+    event_count_before_stale_write = len(db_session.scalars(select(ResearchEvent).where(
+        ResearchEvent.entity_id == source["id"],
+        ResearchEvent.event_type == "source_assessment_updated",
+    )).all())
     with pytest.raises(HTTPException) as stale:
         update_source_assessment(
             db_session, source["id"],
             ResearchSourceAssessmentUpdate(expected_version=0, assessment=ResearchSourceAssessment()),
         )
     assert stale.value.status_code == 409
+    assert stale.value.detail["code"] == "research_assessment_version_conflict"
+    event_count_after_stale_write = len(db_session.scalars(select(ResearchEvent).where(
+        ResearchEvent.entity_id == source["id"],
+        ResearchEvent.event_type == "source_assessment_updated",
+    )).all())
+    assert event_count_after_stale_write == event_count_before_stale_write
     current = get_source(db_session, source["id"])
     assert current["assessment_version"] == 1
     assert current["assessment"]["source_tier"] == "primary"

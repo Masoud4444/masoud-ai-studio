@@ -6,7 +6,7 @@ from urllib.parse import urlsplit, urlunsplit
 from uuid import uuid4
 
 from fastapi import HTTPException
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -153,13 +153,30 @@ def update_source_assessment(db: Session, source_id: str, payload: ResearchSourc
     source = db.get(ResearchSource, source_id)
     if source is None:
         raise HTTPException(status_code=404, detail={"code": "research_source_not_found"})
-    if source.assessment_version != payload.expected_version:
+
+    # The version check must be part of the UPDATE predicate. A Python-side
+    # read/check followed by ORM mutation allows two concurrent writers to
+    # both pass the same expected_version and silently overwrite one another.
+    updated_at = _now()
+    result = db.execute(
+        update(ResearchSource)
+        .where(
+            ResearchSource.id == source_id,
+            ResearchSource.assessment_version == payload.expected_version,
+        )
+        .values(
+            assessment_json=_json(payload.assessment.model_dump()),
+            assessment_version=ResearchSource.assessment_version + 1,
+            updated_at=updated_at,
+        )
+        .execution_options(synchronize_session=False)
+    )
+    if result.rowcount != 1:
+        db.rollback()
         raise HTTPException(status_code=409, detail={"code": "research_assessment_version_conflict"})
-    source.assessment_json = _json(payload.assessment.model_dump())
-    source.assessment_version += 1
-    source.updated_at = _now()
-    _event(db, "source", source.id, "source_assessment_updated", {
-        "assessment_version": source.assessment_version,
+
+    _event(db, "source", source_id, "source_assessment_updated", {
+        "assessment_version": payload.expected_version + 1,
         "source_tier": payload.assessment.source_tier,
         "methodology": payload.assessment.methodology,
     })

@@ -24,7 +24,7 @@ Unknown is a valid value. The form does not infer a value from a URL, publisher 
 - Stored in `research_sources.assessment_json` with `assessment_version`.
 - Alembic revision `0022_research_source_assessment` adds the columns conditionally to support both fresh bootstrap databases and previously stamped databases.
 - `PATCH /api/v1/research/sources/{source_id}/assessment` requires `expected_version`.
-- Stale writes return HTTP 409 and do not overwrite the current assessment.
+- Stale writes return HTTP 409 and do not overwrite the current assessment. The version predicate is enforced atomically in the SQL `UPDATE`, so concurrent writers cannot both commit from the same expected version.
 - Each successful update appends a `source_assessment_updated` ResearchEvent. The event records the assessment version and selected high-level dimensions, not the free-form reviewer note.
 - No external URL fetch, AI Gateway call, new dependency or third-party source code is involved.
 
