@@ -15,7 +15,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from .ai_gateway import _PinnedResolver, _resolve_provider_addresses
-from .models import Asset, Project, ProjectAsset, Story, StoryboardShot, StoryboardTake
+from .models import Asset, CreativeAssetRecord, Project, ProjectAsset, Story, StoryboardShot, StoryboardTake
 from .storage import ingest_generated_media_bytes, resolve_project_asset_file
 from .task_manager import create_task, update_task_execution
 from .storyboard_media import ComfyUIClient, MAX_POLL_SECONDS
@@ -302,6 +302,24 @@ def create_storyboard_video_task(db: Session, story_id: str, shot_id: str,
         execution_mode="local", estimated_duration_seconds=600, max_attempts=1,
     )
 
+
+def build_video_take_creative_asset_record(story, shot, take, revision: int) -> CreativeAssetRecord:
+    metadata = json.loads(take.generation_metadata_json or "{}")
+    return CreativeAssetRecord(
+        project_id=story.project_id, asset_id=take.asset_id, story_id=story.id,
+        owner_type="shot", owner_id=shot.id, category="storyboard_video_take",
+        title=f"{shot.title} — Video Take {take.take_number}",
+        description="Generated storyboard video take; review before downstream editing.",
+        revision=revision, status="draft", prompt_snapshot=take.prompt_snapshot,
+        provenance_json=json.dumps({
+            "source": "storyboard.generate_video", "take_id": take.id,
+            "take_number": take.take_number, "engine": take.engine_key,
+            "engine_job_id": take.engine_job_id, "asset_sha256": take.asset_sha256,
+            "generation_metadata": metadata,
+        }, ensure_ascii=False, sort_keys=True, separators=(",", ":")),
+    )
+
+
 def build_storyboard_video_handler(session_factory: sessionmaker):
     def handle(payload: dict) -> dict:
         meta = payload.get("_studio_task") or {}
@@ -382,11 +400,22 @@ def build_storyboard_video_handler(session_factory: sessionmaker):
                 }, ensure_ascii=False, separators=(",", ":")),
             )
             db.add(new_take)
+            db.flush()
+            library_revision = (db.scalar(select(func.max(CreativeAssetRecord.revision)).where(
+                CreativeAssetRecord.project_id == story.project_id,
+                CreativeAssetRecord.owner_type == "shot",
+                CreativeAssetRecord.owner_id == shot.id,
+                CreativeAssetRecord.category == "storyboard_video_take",
+            )) or 0) + 1
+            creative_record = build_video_take_creative_asset_record(story, shot, new_take, library_revision)
+            db.add(creative_record)
             db.commit()
             db.refresh(new_take)
+            db.refresh(creative_record)
             update_task_execution(db, task_id, worker_id, progress_stage="video_take_saved", progress_percent=100)
             return {
-                "take_id": new_take.id, "take_number": number, "asset_id": asset.id,
+                "take_id": new_take.id, "creative_asset_record_id": creative_record.id,
+                "take_number": number, "asset_id": asset.id,
                 "asset_sha256": asset.sha256, "mime_type": mime, "filename": f"{shot.id}-video-take{Path(filename).suffix.lower()}",
                 "frames": snapshot["frames"], "fps": snapshot["fps"], "seed": seed,
                 "artifacts": [{"asset_id": asset.id, "filename": f"{shot.id}-video-take{Path(filename).suffix.lower()}"}],

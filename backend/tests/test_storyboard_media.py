@@ -222,3 +222,24 @@ def test_generated_storyboard_take_builds_persistent_semantic_library_record():
     assert provenance["take_id"] == "take-1"
     assert provenance["engine_job_id"] == "remote-job-7"
     assert provenance["generation_metadata"]["seed"] == 42
+
+
+def test_generated_video_take_builds_persistent_semantic_library_record():
+    from types import SimpleNamespace
+    from backend.app.storyboard_video import build_video_take_creative_asset_record
+
+    story = SimpleNamespace(id="story-2", project_id="project-2")
+    shot = SimpleNamespace(id="shot-2", title="Tracking shot")
+    take = SimpleNamespace(
+        id="take-video-2", asset_id="video-asset-2", take_number=2,
+        asset_sha256="b" * 64, engine_key="comfyui-video", engine_job_id="video-job-2",
+        prompt_snapshot="A smooth tracking shot",
+        generation_metadata_json=json.dumps({"frames": 49, "fps": 24, "seed": 7}),
+    )
+    record = build_video_take_creative_asset_record(story, shot, take, revision=2)
+    provenance = json.loads(record.provenance_json)
+    assert record.category == "storyboard_video_take"
+    assert record.owner_type == "shot" and record.owner_id == "shot-2"
+    assert record.story_id == "story-2" and record.revision == 2
+    assert provenance["take_id"] == "take-video-2"
+    assert provenance["generation_metadata"]["frames"] == 49

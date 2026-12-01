@@ -13,11 +13,11 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from .models import (
-    Asset, Project, ProjectAsset, Story, StoryScene, StoryboardShot, StoryboardTake,
+    Asset, CreativeAssetRecord, Project, ProjectAsset, Story, StoryScene, StoryboardShot, StoryboardTake,
 )
 from .storage import blob_path, ingest_generated_media_bytes, resolve_project_asset_file
 from .task_manager import create_task, update_task_execution
@@ -255,6 +255,18 @@ def _filter_graph(shots: list[dict], fps: int, width: int, height: int) -> tuple
     return ";\n".join(filters), current, current_duration
 
 
+
+def build_animatic_creative_asset_record(story, asset, *, category: str, title: str,
+                                         revision: int, provenance: dict) -> CreativeAssetRecord:
+    return CreativeAssetRecord(
+        project_id=story.project_id, asset_id=asset.id, story_id=story.id,
+        owner_type="story", owner_id=story.id, category=category, title=title,
+        description="Rendered animatic deliverable; derived only from approved storyboard takes.",
+        revision=revision, status="draft",
+        provenance_json=json.dumps(provenance, ensure_ascii=False, sort_keys=True, separators=(",", ":")),
+    )
+
+
 def build_animatic_handler(session_factory: sessionmaker):
     def handle(payload: dict) -> dict:
         meta = payload.get("_studio_task") or {}
@@ -327,6 +339,29 @@ def build_animatic_handler(session_factory: sessionmaker):
                 db, snapshot["project_id"], f"{snapshot['story_id']}-animatic.otio",
                 timeline_bytes, media_type="application/json",
             )
+            story = db.get(Story, snapshot["story_id"])
+            if story is None or story.project_id != snapshot["project_id"]:
+                raise AnimaticTaskError("animatic_project_scope_changed", "The story or project changed before library registration")
+            provenance = {
+                "source": "storyboard.create_animatic", "shot_count": len(snapshot["shots"]),
+                "resolution": snapshot["resolution"], "fps": fps,
+                "approved_take_ids": [item["take_id"] for item in snapshot["shots"]],
+                "approved_asset_ids": [item["asset_id"] for item in snapshot["shots"]],
+            }
+            for asset_item, category, title in (
+                (video_asset, "animatic_video", f"{story.title} — Animatic"),
+                (timeline_asset, "animatic_timeline", f"{story.title} — Animatic Timeline"),
+            ):
+                revision = (db.scalar(select(func.max(CreativeAssetRecord.revision)).where(
+                    CreativeAssetRecord.project_id == story.project_id,
+                    CreativeAssetRecord.owner_type == "story", CreativeAssetRecord.owner_id == story.id,
+                    CreativeAssetRecord.category == category,
+                )) or 0) + 1
+                db.add(build_animatic_creative_asset_record(
+                    story, asset_item, category=category, title=title,
+                    revision=revision, provenance=provenance,
+                ))
+            db.commit()
             update_task_execution(db, task_id, worker_id, progress_stage="completed", progress_percent=100)
             return {
                 "video_asset_id": video_asset.id,
