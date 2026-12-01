@@ -32,7 +32,7 @@ export function AgentsPanel(){
 export function AssetsPanel({projects,selectedProjectId,onProjectChange,onEditContext}:{projects:Project[];selectedProjectId?:string;onProjectChange?:(id:string)=>void;onEditContext?:()=>void}){
  const [projectId,setProjectId]=useState(selectedProjectId??projects[0]?.id??""),[assets,setAssets]=useState<Asset[]>([]),[loading,setLoading]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
  useEffect(()=>{if(selectedProjectId!==undefined&&selectedProjectId!==projectId)setProjectId(selectedProjectId);else if(!projectId&&projects.length)setProjectId(projects[0].id);},[selectedProjectId,projects,projectId]);
- useEffect(()=>{setSearchResults(null);setSearchText("");setEvidenceBySource({});setExpanded("");setSelectedClaim("");setAssessmentDrafts({});},[projectId]);
+ 
  async function load(id=projectId,isActive:()=>boolean=()=>true){if(!id){if(isActive())setAssets([]);return;}if(isActive())setLoading(true);try{const result=await api<Asset[]>(`/api/v1/projects/${id}/assets`);if(isActive()){setAssets(result);setError("");}}catch(e){if(isActive())setError(e instanceof Error?e.message:"Could not load assets");}finally{if(isActive())setLoading(false);}}
  useEffect(()=>{let active=true;void load(projectId,()=>active);return()=>{active=false;};},[projectId]);
 
@@ -119,6 +119,7 @@ export function ResearchPanel({projects,selectedProjectId,onProjectChange,onEdit
   finally{if(isActive())setLoading(false);}
  }
  useEffect(()=>{if(selectedProjectId!==undefined&&selectedProjectId!==projectId)setProjectId(selectedProjectId);else if(!projectId&&projects.length)setProjectId(projects[0].id);},[selectedProjectId,projects,projectId]);
+ useEffect(()=>{setSearchResults(null);setSearchText("");setEvidenceBySource({});setExpanded("");setSelectedClaim("");setAssessmentDrafts({});},[projectId]);
  useEffect(()=>{
   setSelectedAssetId("");
   if(!projectId){setAvailableAssets([]);return;}
