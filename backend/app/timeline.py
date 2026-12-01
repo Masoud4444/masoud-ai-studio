@@ -3,8 +3,8 @@ from datetime import datetime, timezone
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, select
+from pydantic import BaseModel, Field, field_validator
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, select, update
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from .database import Base, get_db
@@ -54,6 +54,14 @@ class TimelineEventIn(BaseModel):
     in_world_time: str | None = Field(default=None, max_length=180)
     chronology_note: str | None = Field(default=None, max_length=4000)
 
+    @field_validator("event_type", "title")
+    @classmethod
+    def normalize_required_text(cls, value: str) -> str:
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("Value must contain non-whitespace characters")
+        return normalized
+
 
 class TimelineEventEdit(BaseModel):
     expected_version: int = Field(ge=1)
@@ -62,6 +70,14 @@ class TimelineEventEdit(BaseModel):
     in_world_time: str | None = Field(default=None, max_length=180)
     chronology_note: str | None = Field(default=None, max_length=4000)
     active: bool = True
+
+    @field_validator("title")
+    @classmethod
+    def normalize_required_title(cls, value: str) -> str:
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("Title must contain non-whitespace characters")
+        return normalized
 
 
 class TimelineRelationIn(BaseModel):
@@ -200,15 +216,34 @@ def update_event(sid: str, event_id: str, payload: TimelineEventEdit, db: Sessio
     event = db.get(TimelineEvent, event_id)
     if event is None or event.story_id != sid:
         raise HTTPException(404, detail={"code": "timeline_event_not_found"})
-    if event.version != payload.expected_version:
-        raise HTTPException(409, detail={"code": "timeline_event_version_conflict", "current_version": event.version})
-    event.title = payload.title.strip()
-    event.description = payload.description
-    event.in_world_time = payload.in_world_time
-    event.chronology_note = payload.chronology_note
-    event.active = payload.active
-    event.version += 1
-    event.updated_at = _now()
+
+    # Enforce optimistic concurrency in the database predicate, not only in
+    # the preceding read, so simultaneous edits cannot silently overwrite.
+    result = db.execute(
+        update(TimelineEvent)
+        .where(
+            TimelineEvent.id == event_id,
+            TimelineEvent.story_id == sid,
+            TimelineEvent.version == payload.expected_version,
+        )
+        .values(
+            title=payload.title,
+            description=payload.description,
+            in_world_time=payload.in_world_time,
+            chronology_note=payload.chronology_note,
+            active=payload.active,
+            version=TimelineEvent.version + 1,
+            updated_at=_now(),
+        )
+        .execution_options(synchronize_session=False)
+    )
+    if result.rowcount != 1:
+        db.rollback()
+        current = db.get(TimelineEvent, event_id)
+        raise HTTPException(409, detail={
+            "code": "timeline_event_version_conflict",
+            "current_version": current.version if current and current.story_id == sid else None,
+        })
     db.commit()
     db.refresh(event)
     return _event_out(event)

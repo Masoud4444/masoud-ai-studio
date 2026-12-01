@@ -129,3 +129,28 @@ def test_timeline_cycle_details_handles_timelines_beyond_recursion_limit():
     assert details is not None
     assert details["event_ids"] == event_ids
     assert len(details["relations"]) == len(event_ids)
+
+
+
+def test_timeline_event_inputs_reject_whitespace_only_required_text():
+    import pytest
+    from pydantic import ValidationError
+    from backend.app.timeline import TimelineEventIn, TimelineEventEdit
+
+    with pytest.raises(ValidationError):
+        TimelineEventIn(title="   ")
+    with pytest.raises(ValidationError):
+        TimelineEventIn(title="Valid title", event_type=" \t ")
+    with pytest.raises(ValidationError):
+        TimelineEventEdit(expected_version=1, title="  ")
+
+
+def test_timeline_event_inputs_trim_required_text():
+    from backend.app.timeline import TimelineEventIn, TimelineEventEdit
+
+    created = TimelineEventIn(title="  Arrival  ", event_type="  STORY_EVENT ")
+    edited = TimelineEventEdit(expected_version=1, title="  Departure  ")
+
+    assert created.title == "Arrival"
+    assert created.event_type == "STORY_EVENT"
+    assert edited.title == "Departure"
