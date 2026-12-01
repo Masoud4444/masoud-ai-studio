@@ -16,6 +16,7 @@ from .character_world import router as character_world_router
 from .continuity import router as continuity_router
 from .timeline import router as timeline_router
 from .props import router as props_router
+from .creative_assets import router as creative_assets_router
 from .database import Base, SessionLocal, engine
 from .worker import TaskHandlerRegistry, WorkerSupervisor
 from .execution_policy import cloud_executor_configured
@@ -111,6 +112,7 @@ app.include_router(character_world_router)
 app.include_router(continuity_router)
 app.include_router(timeline_router)
 app.include_router(props_router)
+app.include_router(creative_assets_router)
 
 
 @app.get("/api/v1/settings/runtime", tags=["settings"])

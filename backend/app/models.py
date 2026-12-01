@@ -1,6 +1,6 @@
 from datetime import date, datetime, timezone
 from uuid import uuid4
-from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, Boolean, Numeric, Date
+from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, Boolean, Numeric, Date, Index, text
 from sqlalchemy.orm import Mapped, mapped_column
 from .database import Base
 
@@ -436,5 +436,45 @@ class StoryboardTake(Base):
     engine_job_id: Mapped[str | None] = mapped_column(String(200), nullable=True)
     prompt_snapshot: Mapped[str | None] = mapped_column(Text, nullable=True)
     generation_metadata_json: Mapped[str] = mapped_column(Text, default="{}", nullable=False)
+    review_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+
+class CreativeAssetRecord(Base):
+    """Versioned semantic reference to an immutable project asset."""
+    __tablename__ = "creative_asset_records"
+    __table_args__ = (
+        UniqueConstraint("project_id", "owner_type", "owner_id", "category", "revision",
+                         name="uq_creative_asset_family_revision"),
+        Index("uq_creative_asset_current_approval", "project_id", "owner_type", "owner_id", "category",
+              unique=True, sqlite_where=text("status = 'approved'")),
+        Index("ix_creative_asset_project_owner", "project_id", "owner_type", "owner_id"),
+    )
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="RESTRICT"), index=True, nullable=False)
+    asset_id: Mapped[str] = mapped_column(ForeignKey("assets.id", ondelete="RESTRICT"), index=True, nullable=False)
+    story_id: Mapped[str | None] = mapped_column(ForeignKey("stories.id", ondelete="RESTRICT"), index=True, nullable=True)
+    owner_type: Mapped[str] = mapped_column(String(24), nullable=False)
+    owner_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    category: Mapped[str] = mapped_column(String(80), nullable=False)
+    title: Mapped[str] = mapped_column(String(240), nullable=False)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    revision: Mapped[int] = mapped_column(Integer, nullable=False)
+    status: Mapped[str] = mapped_column(String(16), default="draft", index=True, nullable=False)
+    prompt_snapshot: Mapped[str | None] = mapped_column(Text, nullable=True)
+    provenance_json: Mapped[str] = mapped_column(Text, default="{}", nullable=False)
+    review_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    supersedes_id: Mapped[str | None] = mapped_column(ForeignKey("creative_asset_records.id", ondelete="RESTRICT"), nullable=True)
+    version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False)
+
+
+class CreativeAssetReviewEvent(Base):
+    __tablename__ = "creative_asset_review_events"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    record_id: Mapped[str] = mapped_column(ForeignKey("creative_asset_records.id", ondelete="RESTRICT"), index=True, nullable=False)
+    from_status: Mapped[str] = mapped_column(String(16), nullable=False)
+    to_status: Mapped[str] = mapped_column(String(16), nullable=False)
     review_note: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
