@@ -173,7 +173,7 @@ def create_record(project_id: str, payload: CreativeAssetCreate, db: Session = D
             project_id, payload.owner_type, payload.owner_id, payload.category
         ):
             raise HTTPException(404, detail={"code": "creative_asset_superseded_record_not_found"})
-    revision = (db.scalar(select(func.max(CreativeAssetRecord.revision).where(
+    revision = (db.scalar(select(func.max(CreativeAssetRecord.revision)).where(
         CreativeAssetRecord.project_id == project_id, CreativeAssetRecord.owner_type == payload.owner_type,
         CreativeAssetRecord.owner_id == payload.owner_id, CreativeAssetRecord.category == payload.category
     ))) or 0) + 1
