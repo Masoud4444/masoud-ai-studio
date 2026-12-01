@@ -97,32 +97,38 @@ def test_file_cannot_be_detached_while_creative_reference_uses_it():
         http.close(); app.dependency_overrides.clear(); Base.metadata.drop_all(bind=engine); engine.dispose()
 
 
-def test_dependency_graph_rejects_cycles_and_stales_downstream_on_supersession(client):
-    project, _, character, asset_id = _seed(client, "deps")
-    source = _create(client, project, character, asset_id, category="master_sheet").json()
-    dependent = client.post(f"/api/v1/projects/{project['id']}/creative-assets", json={
-        "asset_id": asset_id, "owner_type": "project", "owner_id": project["id"],
-        "category": "storyboard_frame", "title": "Storyboard frame",
-    }).json()
-    assert client.post(f"/api/v1/projects/{project['id']}/creative-assets/{dependent['id']}/review",
-        json={"expected_version": 1, "status": "in_review"}).status_code == 200
-    assert client.post(f"/api/v1/projects/{project['id']}/creative-assets/{dependent['id']}/review",
-        json={"expected_version": 2, "status": "approved"}).status_code == 200
-    linked = client.post(f"/api/v1/projects/{project['id']}/creative-assets/{source['id']}/dependencies",
-        json={"dependent_record_id": dependent["id"], "relationship_type": "based_on"})
-    assert linked.status_code == 201
-    cycle = client.post(f"/api/v1/projects/{project['id']}/creative-assets/{dependent['id']}/dependencies",
-        json={"dependent_record_id": source["id"]})
-    assert cycle.status_code == 409
-    assert client.post(f"/api/v1/projects/{project['id']}/creative-assets/{source['id']}/review",
-        json={"expected_version": 1, "status": "in_review"}).status_code == 200
-    assert client.post(f"/api/v1/projects/{project['id']}/creative-assets/{source['id']}/review",
-        json={"expected_version": 2, "status": "approved"}).status_code == 200
-    newer = _create(client, project, character, asset_id, category="master_sheet",
-                    supersedes_id=source["id"]).json()
-    assert client.post(f"/api/v1/projects/{project['id']}/creative-assets/{newer['id']}/review",
-        json={"expected_version": 1, "status": "in_review"}).status_code == 200
-    assert client.post(f"/api/v1/projects/{project['id']}/creative-assets/{newer['id']}/review",
-        json={"expected_version": 2, "status": "approved"}).status_code == 200
-    history = client.get(f"/api/v1/projects/{project['id']}/creative-assets/{dependent['id']}/history").json()
-    assert history["items"][0]["status"] == "stale"
+def test_dependency_graph_rejects_cycles_and_stales_downstream_on_supersession():
+    http, engine = client_fixture()
+    try:
+        project, _, character, asset_id = seed(http, "deps")
+        source = make_record(http, project, character, asset_id).json()
+        dependent = http.post(f"/api/v1/projects/{project['id']}/creative-assets", json={
+            "asset_id": asset_id, "owner_type": "project", "owner_id": project["id"],
+            "category": "storyboard_frame", "title": "Storyboard frame",
+        }).json()
+        assert http.post(f"/api/v1/projects/{project['id']}/creative-assets/{dependent['id']}/review",
+            json={"expected_version": 1, "status": "in_review"}).status_code == 200
+        assert http.post(f"/api/v1/projects/{project['id']}/creative-assets/{dependent['id']}/review",
+            json={"expected_version": 2, "status": "approved"}).status_code == 200
+        linked = http.post(f"/api/v1/projects/{project['id']}/creative-assets/{source['id']}/dependencies",
+            json={"dependent_record_id": dependent["id"], "relationship_type": "based_on"})
+        assert linked.status_code == 201
+        cycle = http.post(f"/api/v1/projects/{project['id']}/creative-assets/{dependent['id']}/dependencies",
+            json={"dependent_record_id": source["id"]})
+        assert cycle.status_code == 409
+        assert http.post(f"/api/v1/projects/{project['id']}/creative-assets/{source['id']}/review",
+            json={"expected_version": 1, "status": "in_review"}).status_code == 200
+        assert http.post(f"/api/v1/projects/{project['id']}/creative-assets/{source['id']}/review",
+            json={"expected_version": 2, "status": "approved"}).status_code == 200
+        newer_record = http.post(f"/api/v1/projects/{project['id']}/creative-assets", json={
+            "asset_id": asset_id, "owner_type": "character", "owner_id": character["id"],
+            "category": "master_sheet", "supersedes_id": source["id"],
+        }).json()
+        assert http.post(f"/api/v1/projects/{project['id']}/creative-assets/{newer_record['id']}/review",
+            json={"expected_version": 1, "status": "in_review"}).status_code == 200
+        assert http.post(f"/api/v1/projects/{project['id']}/creative-assets/{newer_record['id']}/review",
+            json={"expected_version": 2, "status": "approved"}).status_code == 200
+        history = http.get(f"/api/v1/projects/{project['id']}/creative-assets/{dependent['id']}/history").json()
+        assert history["items"][0]["status"] == "stale"
+    finally:
+        http.close(); app.dependency_overrides.clear(); Base.metadata.drop_all(bind=engine); engine.dispose()
