@@ -15,6 +15,7 @@ A public-code, private-by-design, local-first AI creative production studio for 
 ## Repository
 
 - Public source repository: Masoud4444/masoud-ai-studio.
+- Licensing status: no repository-level `LICENSE` file is currently present. Public visibility does not itself grant permission to reuse or redistribute this code; choose and add an explicit license before describing the repository as open source.
 - Active implementation branch: implementation/bootstrap-001.
 - main is intentionally untouched; no merge has been performed.
 - Studio data, credentials and generated assets are intended to remain local/private. Do not commit secrets or personal project data.
@@ -22,7 +23,7 @@ A public-code, private-by-design, local-first AI creative production studio for 
 ## Current implementation
 
 ### Backend
-- FastAPI, SQLAlchemy 2, SQLite and Alembic migrations through 0021.
+- FastAPI, SQLAlchemy 2, SQLite and Alembic migrations through 0022.
 - Project lifecycle API with optimistic version checks, server-backed search/pagination and a validated, versioned Project Context record.
 - Content-addressed local storage and project asset linking.
 - AI Provider registry, encrypted credentials, SSRF-aware URL validation and OpenAI-compatible non-streaming gateway.
