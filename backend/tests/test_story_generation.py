@@ -290,7 +290,7 @@ def test_scene_generation_parser_enforces_exact_count_and_canonical_ids_shape():
 
 def test_scene_generation_prompt_binds_story_and_canon():
     messages = story_generation._build_scene_generation_messages({
-        "story": {"story_id": "s1", "canonical_bible": {
+        "story": {"story_id": "s1", "project_context": {"objective": "Keep the story grounded", "constraints": ["No new canon"]}, "canonical_bible": {
             "characters": [{"id": "c1", "name": "Mara"}],
             "locations": [{"id": "l1", "name": "Archive"}],
             "world_rules": [{"statement": "No signal after dusk"}],
