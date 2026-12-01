@@ -142,3 +142,13 @@
 .media-boundary svg{flex:none;color:#a995ff;margin-top:1px}
 @media(max-width:900px){.media-library{grid-template-columns:1fr}.media-toolbar{flex-wrap:wrap}.media-toolbar .field-label{flex:1 1 100%}}
 @media(max-width:650px){.media-toolbar{align-items:stretch;flex-direction:column}.media-toolbar .field-label{min-width:0}.media-count{padding:0}}
+
+/* Side-by-side storyboard take review, inspired by ComfyUI-Spool's take comparison workflow. */
+.take-comparison{margin:10px 0 14px;padding:12px;background:#151820;border:1px solid #4b426b;border-radius:9px}
+.take-comparison-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.take-comparison-item{display:grid;align-content:start;gap:8px;min-width:0;padding:10px;background:#20232c;border:1px solid #343846;border-radius:8px}
+.take-comparison-item>b{font-size:10px}
+.take-comparison-item>img,.take-comparison-item>video{display:block;width:100%;max-height:300px;min-height:120px;object-fit:contain;background:#0d0f14;border-radius:6px}
+.take-comparison-item>small{font-size:8px;color:#9297a5;overflow-wrap:anywhere}
+.take-comparison-item>.secondary-button{justify-self:start}
+@media(max-width:620px){.take-comparison-grid{grid-template-columns:1fr}.take-comparison-item>img,.take-comparison-item>video{max-height:220px}}
