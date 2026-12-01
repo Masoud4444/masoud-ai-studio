@@ -5,7 +5,7 @@ from uuid import uuid4
 from fastapi import HTTPException
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
-from .models import Story, StoryScene, ProjectAsset, Asset, StoryboardShot, StoryboardTake
+from .models import CreativeAssetRecord, CreativeAssetReviewEvent, Story, StoryScene, ProjectAsset, Asset, StoryboardShot, StoryboardTake
 from .storyboard_schemas import StoryboardShotCreate, StoryboardShotUpdate, StoryboardTakeCreate
 
 def _now(): return datetime.now(timezone.utc)
@@ -123,6 +123,69 @@ def reorder_shots(db:Session,story_id:str,scene_id:str,expected_story_version:in
     for index,shot_id in enumerate(shot_ids,1): by_id[shot_id].position=index
     db.commit();return {"items":[_shot_data(db,by_id[sid]) for sid in shot_ids]}
 
+
+def _create_take_library_record(db, story, shot, take):
+    revision = (db.scalar(select(func.max(CreativeAssetRecord.revision)).where(
+        CreativeAssetRecord.project_id == story.project_id,
+        CreativeAssetRecord.owner_type == "shot", CreativeAssetRecord.owner_id == shot.id,
+        CreativeAssetRecord.category == "storyboard_take",
+    )) or 0) + 1
+    record = CreativeAssetRecord(
+        project_id=story.project_id, asset_id=take.asset_id, story_id=story.id,
+        owner_type="shot", owner_id=shot.id, category="storyboard_take",
+        title=f"{shot.title} — Take {take.take_number}",
+        description="Storyboard take; review and approve before downstream use.",
+        revision=revision, status="draft", prompt_snapshot=take.prompt_snapshot,
+        provenance_json=_json({
+            "source": "storyboard.take", "take_id": take.id,
+            "take_number": take.take_number, "engine": take.engine_key,
+            "engine_job_id": take.engine_job_id, "asset_sha256": take.asset_sha256,
+            "generation_metadata": _decode(take.generation_metadata_json, {}),
+        }),
+    )
+    db.add(record)
+    return record
+
+
+def _sync_take_library_review(db, story, shot, take, target_status, review_note=None):
+    categories = {"storyboard_take", "storyboard_video_take"}
+    rows = db.scalars(select(CreativeAssetRecord).where(
+        CreativeAssetRecord.project_id == story.project_id,
+        CreativeAssetRecord.owner_type == "shot", CreativeAssetRecord.owner_id == shot.id,
+        CreativeAssetRecord.category.in_(categories),
+    )).all()
+    record = next((item for item in rows
+                   if _decode(item.provenance_json, {}).get("take_id") == take.id), None)
+    if record is None:
+        return
+    if target_status == "approved":
+        for previous in rows:
+            if previous.id != record.id and previous.category == record.category and previous.status == "approved":
+                before = previous.status
+                previous.status = "superseded"
+                previous.version += 1
+                previous.updated_at = _now()
+                db.add(CreativeAssetReviewEvent(record_id=previous.id, from_status=before,
+                    to_status="superseded", review_note="Superseded by a newly approved storyboard take"))
+    if record.status == target_status:
+        return
+    allowed = {
+        "draft": {"in_review", "rejected", "archived"},
+        "in_review": {"approved", "rejected", "archived"},
+        "rejected": {"in_review", "archived"},
+        "approved": {"superseded", "archived"},
+    }
+    if target_status not in allowed.get(record.status, set()):
+        return
+    before = record.status
+    record.status = target_status
+    record.review_note = review_note
+    record.version += 1
+    record.updated_at = _now()
+    db.add(CreativeAssetReviewEvent(record_id=record.id, from_status=before,
+        to_status=target_status, review_note=review_note))
+
+
 def create_take(db:Session,story_id:str,shot_id:str,payload:StoryboardTakeCreate):
     _story(db,story_id)
     shot=db.scalar(select(StoryboardShot).where(StoryboardShot.id==shot_id,StoryboardShot.story_id==story_id))
@@ -135,7 +198,12 @@ def create_take(db:Session,story_id:str,shot_id:str,payload:StoryboardTakeCreate
     take=StoryboardTake(id=str(uuid4()),shot_id=shot_id,take_number=number,asset_id=asset.id,asset_sha256=asset.sha256,
       prompt_snapshot=payload.prompt_snapshot,engine_key=payload.engine_key,engine_job_id=payload.engine_job_id,
       generation_metadata_json=_json(payload.generation_metadata),status="generated")
-    db.add(take);db.commit();db.refresh(take);return _shot_data(db,shot)
+    db.add(take)
+    db.flush()
+    _create_take_library_record(db, _story(db, story_id), shot, take)
+    db.commit()
+    db.refresh(take)
+    return _shot_data(db,shot)
 
 def review_take(
     db:Session,story_id:str,shot_id:str,take_id:str,status:str,
@@ -187,6 +255,10 @@ def review_take(
             "current_version":current.version if current and current.story_id==story_id else None,
         })
 
+    previous_approved = db.scalars(select(StoryboardTake).where(
+        StoryboardTake.shot_id == shot_id, StoryboardTake.id != take_id,
+        StoryboardTake.status == "approved",
+    )).all()
     if status=="approved":
         db.execute(
             update(StoryboardTake)
@@ -212,6 +284,13 @@ def review_take(
         .where(StoryboardTake.id==take_id,StoryboardTake.shot_id==shot_id)
         .values(status=status,review_note=review_note)
     )
+    story = _story(db, story_id)
+    for previous in previous_approved:
+        _sync_take_library_review(db, story, shot, previous, "superseded",
+                                  "Superseded after another storyboard take was selected or approved")
+    library_status = {"selected": "in_review", "approved": "approved", "rejected": "rejected"}.get(status)
+    if library_status:
+        _sync_take_library_review(db, story, shot, take, library_status, review_note)
     db.commit()
     db.refresh(shot)
     return _shot_data(db,shot)

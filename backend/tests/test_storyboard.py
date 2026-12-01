@@ -127,3 +127,28 @@ def test_storyboard_shot_update_rejects_stale_writer_without_overwriting():
             assert current.version == 2
     finally:
         engine.dispose()
+
+
+def test_storyboard_take_library_record_is_project_and_shot_scoped():
+    from backend.app.storyboard_engine import _create_take_library_record
+
+    class FakeDB:
+        def scalar(self, _query):
+            return 2
+        def add(self, record):
+            self.record = record
+
+    story = SimpleNamespace(id="story-1", project_id="project-1")
+    shot = SimpleNamespace(id="shot-1", title="Wide shot")
+    take = SimpleNamespace(
+        id="take-3", asset_id="asset-1", take_number=3, prompt_snapshot="A wide view",
+        engine_key="manual", engine_job_id=None, asset_sha256="c" * 64,
+        generation_metadata_json='{"seed":123}',
+    )
+    db = FakeDB()
+    record = _create_take_library_record(db, story, shot, take)
+    assert record is db.record
+    assert record.revision == 3 and record.status == "draft"
+    assert record.owner_type == "shot" and record.owner_id == "shot-1"
+    assert record.story_id == "story-1" and record.project_id == "project-1"
+    assert '"take_id":"take-3"' in record.provenance_json
