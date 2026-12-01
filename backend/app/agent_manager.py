@@ -170,6 +170,7 @@ def replace_agent_tools(db: Session, agent_id: str, payload: AgentToolsUpdate) -
     names = [g.tool_name for g in payload.grants]
     if len(names) != len(set(names)):
         raise HTTPException(status_code=422, detail={"code": "duplicate_tool_grant"})
+    observed_version, observed_status = agent.version, agent.status
     db.query(AgentToolGrant).filter(AgentToolGrant.agent_id == agent_id).delete(synchronize_session=False)
     for grant in payload.grants:
         db.add(AgentToolGrant(
@@ -177,8 +178,26 @@ def replace_agent_tools(db: Session, agent_id: str, payload: AgentToolsUpdate) -
             permission=grant.permission, approval_required=grant.approval_required,
             is_enabled=grant.is_enabled, created_at=_now(),
         ))
-    agent.version += 1
-    agent.updated_at = _now()
+    result = db.execute(
+        update(StudioAgent)
+        .where(
+            StudioAgent.id == agent_id,
+            StudioAgent.version == observed_version,
+            StudioAgent.status == observed_status,
+        )
+        .values(version=StudioAgent.version + 1, updated_at=_now())
+        .execution_options(synchronize_session=False)
+    )
+    if result.rowcount != 1:
+        db.rollback()
+        current = db.get(StudioAgent, agent_id)
+        if current and current.status == "enabled":
+            raise HTTPException(status_code=409, detail={"code": "disable_agent_before_editing_tools"})
+        raise HTTPException(status_code=409, detail={
+            "code": "agent_version_conflict",
+            "current_version": current.version if current else None,
+        })
+    db.refresh(agent)
     _event(db, agent.id, "agent_tools_replaced", {"tool_count": len(payload.grants), "version": agent.version})
     db.commit()
     db.refresh(agent)
@@ -203,9 +222,27 @@ def enable_agent(db: Session, agent_id: str) -> dict:
     )).all()
     if any(g.permission in {"write", "execute"} and not g.approval_required for g in grants):
         raise HTTPException(status_code=409, detail={"code": "unsafe_tool_grant"})
-    agent.status = "enabled"
-    agent.version += 1
-    agent.updated_at = _now()
+    observed_version, observed_status = agent.version, agent.status
+    result = db.execute(
+        update(StudioAgent)
+        .where(
+            StudioAgent.id == agent_id,
+            StudioAgent.version == observed_version,
+            StudioAgent.status == observed_status,
+        )
+        .values(status="enabled", version=StudioAgent.version + 1, updated_at=_now())
+        .execution_options(synchronize_session=False)
+    )
+    if result.rowcount != 1:
+        db.rollback()
+        current = db.get(StudioAgent, agent_id)
+        if current and current.status == "enabled":
+            return _serialize(current, db)
+        raise HTTPException(status_code=409, detail={
+            "code": "agent_version_conflict",
+            "current_version": current.version if current else None,
+        })
+    db.refresh(agent)
     _event(db, agent.id, "agent_enabled", {"version": agent.version})
     db.commit()
     db.refresh(agent)
@@ -217,10 +254,27 @@ def disable_agent(db: Session, agent_id: str) -> dict:
     if agent is None:
         raise HTTPException(status_code=404, detail={"code": "agent_not_found"})
     if agent.status != "disabled":
-        before = agent.status
-        agent.status = "disabled"
-        agent.version += 1
-        agent.updated_at = _now()
+        before, observed_version = agent.status, agent.version
+        result = db.execute(
+            update(StudioAgent)
+            .where(
+                StudioAgent.id == agent_id,
+                StudioAgent.version == observed_version,
+                StudioAgent.status == before,
+            )
+            .values(status="disabled", version=StudioAgent.version + 1, updated_at=_now())
+            .execution_options(synchronize_session=False)
+        )
+        if result.rowcount != 1:
+            db.rollback()
+            current = db.get(StudioAgent, agent_id)
+            if current and current.status == "disabled":
+                return _serialize(current, db)
+            raise HTTPException(status_code=409, detail={
+                "code": "agent_version_conflict",
+                "current_version": current.version if current else None,
+            })
+        db.refresh(agent)
         _event(db, agent.id, "agent_disabled", {"from_status": before, "version": agent.version})
         db.commit()
         db.refresh(agent)
